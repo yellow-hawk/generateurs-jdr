@@ -1,7 +1,7 @@
 // Le visage de trois quarts : peau, oreille, yeux, sourcils, nez, bouche, rides.
 import type { Mine } from "../../core/pnj";
 import type { Corps, Couleur, Morpho } from "./morphologie";
-import { ellipse, ENCRE, GRIS, PAPIER, type Pinceau, type Point, SIENNE } from "./pinceau";
+import { ellipse, ENCRE, GRIS, le_long, PAPIER, type Pinceau, type Point, SIENNE } from "./pinceau";
 
 export interface Expression {
   /** Sourcils : hauteur du bout intérieur et du bout extérieur, en px vers le haut. */
@@ -116,10 +116,11 @@ export function formeOreille(c: Corps, encoche = false): { bord: Point[]; plis: 
 /** Entaille rapportée sur les oreilles pointues : un coin manquant au bord supérieur. */
 const entaille = (c: Corps): Point[] => {
   const b = formeOreille(c).bord;
-  const [a, d] = [b[2]!, b[3]!];
-  const m: Point = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2];
+  const haut = b.slice(1, 4);
+  const [g, d] = [le_long(haut, 0.4), le_long(haut, 0.7)];
   const bas = b[5]!;
-  return [[m[0] - 3.4, m[1] - 2.2], [m[0] + (bas[0] - m[0]) * 0.34, m[1] + (bas[1] - m[1]) * 0.34], [m[0] + 4, m[1] - 3.4]];
+  const m: Point = [(g[0] + d[0]) / 2, (g[1] + d[1]) / 2];
+  return [g, [m[0] + (bas[0] - m[0]) * 0.5, m[1] + (bas[1] - m[1]) * 0.5], d];
 };
 export const lieuEntaille = (c: Corps): Point => (["ronde", "naine"].includes(c.m.oreille.type) ? formeOreille(c, true).bord[4]! : entaille(c)[1]!);
 
@@ -146,15 +147,18 @@ export function oreille(p: Pinceau, c: Corps, fx: Effets): void {
   const { m } = c;
   const ronde = ["ronde", "naine"].includes(m.oreille.type);
   const or = formeOreille(c, fx.encoche && ronde);
-  p.couche("oreille").reserve(or.bord);
-  posPeau(p, or.bord, m.peau.couches);
+  // Oreille pointue entaillée : le coin manque vraiment, on voit ce qui est derrière.
+  const e = !ronde && fx.encoche ? entaille(c) : [];
+  const [avant, apres] = e.length ? [[...or.bord.slice(0, 2), e[0]!], [e[2]!, ...or.bord.slice(3)]] : [or.bord, []];
+  const plein = [...avant, ...e.slice(1, 2), ...apres];
+  p.couche("oreille").reserve(plein, { droit: e.length > 0 });
+  posPeau(p, plein, m.peau.couches);
   p.lavis([or.bord[0]!, ...or.plis[0]!, or.bord.at(-2)!], m.peau.ombre[0], m.peau.ombre[1] * 0.7, { jit: 0.3 });
-  if (!ronde && fx.encoche) {
-    const e = entaille(c);
-    const i = 2;
-    p.plume([...or.bord.slice(0, i + 1), e[0]!], { w: 1.35 });
-    p.plume([e[2]!, ...or.bord.slice(i + 1)], { w: 1.35 });
-  } else p.plume(or.bord, { w: 1.35 });
+  p.plume(avant, { w: 1.35 });
+  if (e.length) {
+    p.droites(e, { w: 1.5 });
+    p.plume(apres, { w: 1.35 });
+  }
   p.plumes(or.plis, { w: 0.75, o: 0.75 });
 }
 
@@ -184,7 +188,7 @@ export function plansYeux(c: Corps, x: Expression): { loin: PlanOeil; pres: Plan
     };
   };
   const i = m.oeil.incline;
-  return { loin: faire(-0.565, 0.145, i, -i * 0.3, 0.95), pres: faire(0.1, 0.192, -i * 0.3, i, 1) };
+  return { loin: faire(-0.565 - m.ecart * 0.7, 0.145, i, -i * 0.3, 0.95), pres: faire(0.1 + m.ecart, 0.192, -i * 0.3, i, 1) };
 }
 
 const courbe = (o: PlanOeil, f: (s: number) => number, a = 0, b = 1, n = 8): Point[] =>
@@ -218,7 +222,7 @@ function oeil(p: Pinceau, c: Corps, o: PlanOeil, x: Expression, regard: [number,
   p.plume(loin ? [debord, ...haut.slice(1)] : [...haut.slice(0, -1), debord], { w: m.femme ? 2.1 : 1.8, jit: 0.12, taper: 0.4 });
   p.plume(courbe(o, o.bas, 0.12, 0.92, 5), { w: 0.75, jit: 0.12, o: 0.8 });
   // Pli de la paupière : il s'affaisse avec l'âge.
-  const pli = (s2: number) => o.haut(s2) - (m.age > 55 ? 1.7 : 2.8) * (0.55 + 0.45 * Math.sin(Math.PI * s2));
+  const pli = (s2: number) => o.haut(s2) - (m.age > 55 || m.lourde ? 1.5 : 2.8) * (0.55 + 0.45 * Math.sin(Math.PI * s2));
   p.plume(courbe(o, pli, loin ? 0.1 : 0.12, loin ? 0.85 : 1.02, 5), { w: 0.7, jit: 0.15, o: 0.7 });
   if (m.femme && m.age < 60) {
     const [bx, by] = debord;
@@ -231,11 +235,12 @@ function oeil(p: Pinceau, c: Corps, o: PlanOeil, x: Expression, regard: [number,
 export function sourcil(c: Corps, x: Expression, loin: boolean): Point[] {
   const { m, t } = c;
   const v = m.vOeil - 0.088 + m.arcade * 0.16;
+  const e = loin ? -m.ecart * 0.7 : m.ecart;
   const s = m.sourcil.arque;
   const chute = m.age > 60 ? 1 : 0;
   const pts: Point[] = loin
-    ? [t(-0.39, v, 0, -x.sInt), t(-0.55, v - 0.012, 0, -s - (x.sInt + x.sExt) / 2 - 0.4), t(-0.76, v + 0.012, 0, -x.sExt - s * 0.4 + chute)]
-    : [t(-0.13, v, 0, -x.sInt), t(0.1, v - 0.018, 0, -s - (x.sInt + x.sExt) / 2 - 0.6), t(0.26, v - 0.014, 0, -s * 0.9 - x.sExt), t(0.42, v + 0.02, 0, -x.sExt - s * 0.2 + chute)];
+    ? [t(-0.39 + e, v, 0, -x.sInt), t(-0.55 + e, v - 0.012, 0, -s - (x.sInt + x.sExt) / 2 - 0.4), t(-0.76 + e * 0.5, v + 0.012, 0, -x.sExt - s * 0.4 + chute)]
+    : [t(-0.13 + e, v, 0, -x.sInt), t(0.1 + e, v - 0.018, 0, -s - (x.sInt + x.sExt) / 2 - 0.6), t(0.26 + e, v - 0.014, 0, -s * 0.9 - x.sExt), t(0.42 + e, v + 0.02, 0, -x.sExt - s * 0.2 + chute)];
   return pts;
 }
 
@@ -325,24 +330,26 @@ function rides(p: Pinceau, c: Corps, x: Expression, fx: Effets): void {
   const { age } = m;
   const vo = m.vOeil;
   const r = (pts: Point[], w = 0.7, o = 0.6) => p.plume(pts, { w, o, jit: 0.25, taper: 0.2 });
-  const ext = (0.1 + 0.2 * m.oeil.larg) + 0.05;
+  const ext = (0.1 + m.ecart + 0.2 * m.oeil.larg) + 0.05;
   if (age >= 35 || x.plis) {
     r([t(ext, vo - 0.012), t(ext + 0.11, vo - 0.035)]);
     r([t(ext, vo + 0.012), t(ext + 0.12, vo + 0.022)]);
     if (age >= 50) r([t(ext - 0.02, vo + 0.03), t(ext + 0.08, vo + 0.062)]);
   }
   const { d, g } = planBouche(c, x);
-  if (age >= 34 || x.plis || m.pommette > 0.1) {
-    const k = age >= 55 ? 1 : age >= 42 ? 0.85 : 0.65;
+  if (age >= 29 || x.plis || m.pommette > 0.1) {
+    const k = age >= 55 ? 1 : age >= 42 ? 0.9 : age >= 35 ? 0.75 : 0.55;
     r([t(-0.2 + 0.19 * m.nez.large + 0.03, m.vNez - 0.03), t(0.2, m.vNez + 0.04), [d[0] + 4.5, d[1] - 2]], k, 0.65);
     r([t(-0.6, m.vNez - 0.005), [g[0] - 4, g[1] - 3]], k * 0.85, 0.55);
   }
-  if (age >= 39) r([t(-0.56, 0.31), t(-0.2, 0.298), t(0.26, 0.31)], 0.75, 0.5);
+  if (age >= 36) r([t(-0.56, 0.31 + m.implant * 0.5), t(-0.2, 0.298 + m.implant * 0.5), t(0.26, 0.31 + m.implant * 0.5)], 0.75, 0.55);
+  if (age >= 38) p.lavis([t(0.3, 0.6), t(0.56, 0.58), t(0.5, 0.72), t(0.34, 0.76)], m.peau.ombre[0], m.peau.ombre[1] * Math.min(0.55, (age - 30) / 40), { jit: 0.4, dx: 0, dy: 0 });
+  if (m.fossette && !m.barbe) r([t(-0.19, 0.952), t(-0.185, 0.985)], 0.9, 0.6);
   if (age >= 48) {
     r([t(-0.52, 0.27), t(-0.18, 0.258), t(0.26, 0.27)], 0.75, 0.5);
     r([t(-0.5, 0.335), t(-0.12, 0.325), t(0.2, 0.335)], 0.7, 0.45);
   }
-  if (age >= 42 || fx.cernes) {
+  if (age >= 37 || fx.cernes) {
     const y = fx.cernes ? 0.062 : 0.056;
     r([t(-0.06, vo + y - 0.012), t(0.08, vo + y), t(0.26, vo + y - 0.014)], fx.cernes ? 0.95 : 0.7, 0.6);
     r([t(-0.7, vo + y - 0.014), t(-0.57, vo + y - 0.002), t(-0.44, vo + y - 0.012)], fx.cernes ? 0.9 : 0.6, 0.55);

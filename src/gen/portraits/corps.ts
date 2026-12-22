@@ -16,6 +16,8 @@ export interface Contexte {
   poitrine: number;
   /** Rang du pendentif : deux objets au cou ne se recouvrent pas. */
   rang: number;
+  /** L'épaule proche porte déjà autre chose : le torchon passe sur l'autre. */
+  epaulePrise?: boolean;
 }
 
 export interface SurCorps {
@@ -109,10 +111,18 @@ export const SUR_CORPS = {
     dessin: ({ p, c }) => {
       const { x, y, demi } = c.m.cou;
       const h = Math.max(9, c.m.cou.long * 0.7);
+      const court = c.m.cou.long < 10;
+      if (court) {
+        // Cou court : le col bâille de ce côté, sinon la marque tomberait sur le tissu.
+        const f: Point[] = [[x - demi * 0.35, y - h - 4], [x + demi * 1.02, y - h - 6], [x + demi * 1.12, y + 5], [x + demi * 0.72, y + 17], [x + demi * 0.05, y + 10]];
+        p.reserve(f);
+        for (const [t, o] of c.m.peau.couches) p.lavis(f, t, o, { jit: 0.2, dx: 0, dy: 0 });
+        p.plume([f[1]!, f[2]!, f[3]!, f[4]!], { w: 0.8, o: 0.6 });
+      }
       for (const i of [0, 1, 2]) {
-        const l: Point[] = [[x + demi * (0.05 + i * 0.3), y - h + i * 1.4], [x + demi * (-0.05 + i * 0.3), y - h * 0.4 + 2], [x + demi * (-0.24 + i * 0.3), y + 7]];
-        p.plume(l, { w: 3, c: "#f6e4d8", taper: 0.1 });
-        p.plume(l.map(([a, b]) => [a + 1.6, b] as const), { w: 0.7, c: "#7a3a2a", o: 0.8 });
+        const l: Point[] = [[x + demi * (0.2 + i * 0.29), y - h + i * 1.4], [x + demi * (0.12 + i * 0.29), y - h * 0.4 + 3], [x + demi * (0.02 + i * 0.27), y + (court ? 10 : 2)]];
+        p.plume(l, { w: 3.2, c: "#f9ebe1", taper: 0.1 });
+        p.plume(l.map(([a, b]) => [a + 1.7, b] as const), { w: 1.05, c: "#7a2f1e", o: 0.9 });
       }
     },
   },
@@ -140,10 +150,10 @@ export const SUR_CORPS = {
     ancre: ({ c }) => { const [x, y] = c.b(0.9, 0); return [x + 4, y - 26]; },
     dessin: ({ p, c }) => {
       const [, y0] = c.b(0, 0);
-      const [xg] = c.b(-1.02, 0); const [xd] = c.b(1.02, 0);
-      const mur: Point[] = [[xg - 2, y0 - 66], [c.m.cx, y0 - 74], [xd + 4, y0 - 60], [xd + 8, y0 + 70], [xg - 4, y0 + 70]];
+      const xg = Math.max(4, c.b(-1.02, 0)[0] - 10); const xd = Math.min(204, c.b(1.02, 0)[0] + 10);
+      const mur: Point[] = [[xg - 2, y0 - 100], [c.m.cx, y0 - 110], [xd + 4, y0 - 96], [xd + 8, y0 + 70], [xg - 4, y0 + 70]];
       p.lavis(mur, GRIS, 0.24, { jit: 5 });
-      for (let j = 0; j < 9; j++) { const y = y0 - 58 + j * 13; p.plume([[xg + 2, y], [c.m.cx, y - 1.4], [xd + 3, y]], { w: 0.9, o: 0.6 }); for (let i = 0; i < 9; i++) { const x = xg + 6 + i * 24 + (j % 2) * 12; if (x < xd) p.plume([[x, y + 1], [x, y + 12]], { w: 0.8, o: 0.55 }); } }
+      for (let j = 0; j < 12; j++) { const y = y0 - 94 + j * 13; p.plume([[xg + 2, y], [c.m.cx, y - 1.4], [xd + 3, y]], { w: 0.9, o: 0.6 }); for (let i = 0; i < 9; i++) { const x = xg + 6 + i * 24 + (j % 2) * 12; if (x < xd) p.plume([[x, y + 1], [x, y + 12]], { w: 0.8, o: 0.55 }); } }
     },
   },
   "cheveux-racines": {
@@ -172,14 +182,14 @@ export const SUR_CORPS = {
   },
   // ---------- objets portés
   torchon: {
-    ancre: ({ c }) => c.b(0.62, 26),
-    dessin: ({ p, c }) => {
+    ancre: ({ c, epaulePrise }) => c.b(epaulePrise ? -0.62 : 0.62, 26),
+    dessin: ({ p, c, epaulePrise }) => p.dans({ x: 0, y: 0, ...(epaulePrise ? { miroir: c.m.cou.x * 2 } : {}) }, () => {
       const { b } = c;
       const f: Point[] = [b(0.34, -4), b(0.62, -5 + c.m.ep.pente), b(0.78, 12), b(0.8, 44), b(0.74, 74), b(0.5, 70), b(0.44, 40), b(0.36, 14)];
       forme(p, f, "#c9b98f", 0.4);
       for (const y of [54, 60, 66]) p.plume([b(0.47, y - 4), b(0.76, y)], { w: 1.4, c: LAQUE, o: 0.8 });
       p.plumes([[b(0.5, 4), b(0.56, 30), b(0.56, 52)], [b(0.64, 6), b(0.68, 34), b(0.68, 54)]], { w: 0.8, o: 0.6 });
-    },
+    }),
   },
   "tire-bouchon": {
     poitrine: true, ancre: pendant,
@@ -200,9 +210,10 @@ export const SUR_CORPS = {
     dessin: ({ p, c }) => { const [x, y] = c.t(0.9, c.m.vOeil - 0.07); forme(p, [[x - 9, y - 2], [x + 12, y - 15], [x + 14, y - 11.6], [x - 7, y + 1.6]], BOIS, 0.66, true); forme(p, [[x + 12, y - 15.4], [x + 24, y - 25], [x + 24.6, y - 19], [x + 14, y - 11.4]], FER, 0.4, true, 1.1); },
   },
   crible: {
-    derriere: true, ancre: ({ c }) => { const [x, y] = c.b(0.86, 0); return [x + 8, y - 22]; },
+    derriere: true, ancre: ({ c }) => { const [x0, y] = c.b(0.52, -4); return [Math.max(x0, c.t(1.14, 0)[0]) + 41, y - 22]; },
     dessin: ({ p, c }) => {
-      const [x, y] = c.b(0.52, -4);
+      const [x0, y] = c.b(0.52, -4);
+      const x = Math.max(x0, c.t(1.14, 0)[0]);
       const r = 46;
       rond(p, x, y, r, r, BOIS, 0.55, 1.8);
       const e = ellipse(x, y, r - 6, r - 6, 16); p.reserve(e.slice(0, 16)); p.lavis(e, GRIS, 0.2, { jit: 0.4 }); p.plume(e, { w: 1.1 });

@@ -11,8 +11,18 @@ export const COUPES_DESSINEES: Record<string, Coupe> = {
 };
 export function lireCoupe(texte: string): Coupe {
   if (COUPES_DESSINEES[texte]) return COUPES_DESSINEES[texte];
-  const mots: [RegExp, Coupe][] = [[/côtés/, "rases-cotes"], [/ras[ée]|chauve/, "rase"], [/foulard|fichu/, "foulard"], [/tress|natte/, "tresses"], [/nuque|chignon|nou/, "nuque"], [/arrière|tir/, "tires"], [/bataille|ébouriff/, "bataille"], [/long|lâch/, "longs"]];
-  return mots.find(([r]) => r.test(texte))?.[1] ?? "court";
+  const x = texte.toLowerCase();
+  const mots: [RegExp, Coupe][] = [
+    [/côtés/, "rases-cotes"],
+    [/chauve|calvitie|dégarni|(crâne|tête) (rasée?|nue?|lisse)|rasés?(?!\p{L})/u, "rase"],
+    [/foulard|fichu|turban/, "foulard"],
+    [/tress|natte/, "tresses"],
+    [/nuque|chignon|noué|attaché|queue de cheval|catogan/, "nuque"],
+    [/en arrière|tirés|plaqués|lissés/, "tires"],
+    [/bataille|ébouriff|hirsute|tignasse|épis|broussaill|décoiff/, "bataille"],
+    [/(^|[^\p{L}])(longs?|longue|lâchés?|défaits?|dénoués)(?!\p{L})|sur les épaules|crinière/u, "longs"],
+  ];
+  return mots.find(([r]) => r.test(x))?.[1] ?? "court";
 }
 
 export type Chapeau = "paille" | "voile" | "feutre" | "calotte" | "foulard";
@@ -24,6 +34,8 @@ export interface OptionsCheveux {
   /** « des cheveux teints, plus clairs à la racine » */
   racines?: boolean;
   farine?: boolean;
+  /** L'épaule proche porte un détail : aucune mèche devant. */
+  degage?: boolean;
   /** Teinte du foulard. */
   tissu: string;
 }
@@ -31,8 +43,9 @@ export interface OptionsCheveux {
 const racine = (c: Corps): Point[] => {
   const { m, t } = c;
   const f = m.front;
-  const recul = !m.femme && m.age > 44 ? Math.min(1, (m.age - 44) / 28) : 0;
-  return [t(-0.87 * f, 0.31), t(-0.72 * f, 0.215 - recul * 0.03), t(-0.4, 0.165 - recul * 0.015), t(0.02, 0.155 - recul * 0.02), t(0.4, 0.19 - recul * 0.075), t(0.63, 0.275 - recul * 0.05), t(0.73, 0.4), t(0.8, 0.5)];
+  const recul = m.femme ? 0 : Math.min(1, Math.max(0, m.age - 28) / 40);
+  const i = m.implant;
+  return [t(-0.87 * f, 0.31), t(-0.72 * f, 0.215 + i - recul * 0.03), t(-0.4, 0.165 + i + m.pointe * 0.5 - recul * 0.015), t(-0.08, 0.158 + i + m.pointe - recul * 0.01), t(0.36, 0.185 + i - recul * 0.085), t(0.63, 0.275 + i * 0.5 - recul * 0.06), t(0.73, 0.4), t(0.8, 0.5)];
 };
 const bord = (c: Corps, vol: number): Point[] => {
   const { m, t } = c;
@@ -215,17 +228,26 @@ export function cheveuxDevant(p: Pinceau, c: Corps, o: OptionsCheveux): void {
   if (o.farine) p.semis(...t(0.1, 0.05), m.w * 0.8, m.h * 0.08, 50, 0.9, "#fbfaf4", 0.95);
 }
 
-/** Longues mèches et tresses qui passent par-dessus les vêtements. */
+/** Tresse ramenée sur l'épaule lointaine : posée avant la tête, elle sort de derrière la mâchoire. */
+export function tresseLointaine(p: Pinceau, c: Corps, o: OptionsCheveux): void {
+  const { m, t } = c;
+  // Les naines en portent deux ; les autres n'ont celle-ci que si l'épaule proche doit rester libre.
+  if (o.coupe !== "tresses" || !(o.degage || (m.femme && m.peuple === "nain"))) return;
+  const { x, y, demi } = m.cou;
+  const l = m.ep.demi;
+  p.couche("tresse-lointaine");
+  tresse(p, c, [t(-0.62, 0.62), t(-0.72, 0.9), [x - demi - l * 0.27, y + 14], [x - demi - l * 0.24, y + 60]], m.w * 0.18, 8);
+}
+
+/** Longues mèches et tresse qui passent par-dessus les vêtements, du côté proche. */
 export function cheveuxSurEpaule(p: Pinceau, c: Corps, o: OptionsCheveux): void {
+  // Un objet ou une marque se trouve là : les cheveux restent dans le dos.
+  if (o.degage) return;
   const { m, t } = c;
   const { x, y, demi } = m.cou;
   const l = m.ep.demi;
   p.couche("cheveux-epaule");
-  if (o.coupe === "tresses") {
-    const d = m.w * 0.2;
-    tresse(p, c, [t(1, 0.55), t(1.1, 0.86), [x + demi + l * 0.2, y + 14], [x + demi + l * 0.12, y + 62]], d, 8);
-    if (m.femme && m.peuple === "nain") tresse(p, c, [t(-0.86, 0.68), [x - demi - l * 0.24, y + 6], [x - demi - l * 0.2, y + 54]], d * 0.9, 7);
-  }
+  if (o.coupe === "tresses") tresse(p, c, [t(1, 0.55), t(1.1, 0.86), [x + demi + l * 0.2, y + 14], [x + demi + l * 0.12, y + 62]], m.w * 0.2, 8);
   if (o.coupe === "longs") {
     const f: Point[] = [t(0.92, 0.42), t(1.2, 0.44), t(1.28, 0.72), [x + demi + l * 0.36, y + 6], [x + demi + l * 0.38, y + 40], [x + demi + l * 0.33, y + 62], [x + demi + l * 0.24, y + 55], [x + demi + l * 0.17, y + 66], [x + demi + l * 0.08, y + 42], [x + demi * 0.94, y + 8], t(0.92, 0.72)];
     const g = m.cheveux.boucles ? festons(f, 14, 2.6) : f;
@@ -355,7 +377,8 @@ export function chapeau(p: Pinceau, c: Corps, ch: Chapeau, tissu: string): void 
   const teinte = paille ? OCRE : "#5b4a3c";
   const op = paille ? 0.46 : 0.5;
   const y0 = 0.19;
-  const larg = paille ? 1.62 : 1.42;
+  // Sur une tête large, le bord raccourcit : il doit tenir sur la feuille.
+  const larg = Math.max(1.24, Math.min(paille ? 1.62 : 1.42, 70 / m.w));
   const aile = ellipse(...t(0.06, y0), m.w * larg, m.h * (paille ? 0.115 : 0.09), 16).slice(0, 16).map(([x, y]) => [x, y + (x - m.cx) * -0.05 + (paille ? 0 : ((x - m.cx) / m.w) ** 2 * 3)] as const);
   if (ch === "voile") {
     // voile relevé : il retombe derrière la nuque

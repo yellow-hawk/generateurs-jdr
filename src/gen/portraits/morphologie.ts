@@ -31,6 +31,13 @@ export interface Morpho {
   barbe?: Barbe;
   crocs: boolean;
   taches: boolean;
+  /** Écart des yeux, hauteur et pointe de la racine des cheveux, fossette au menton, paupière lourde. */
+  ecart: number;
+  implant: number;
+  pointe: number;
+  fossette: boolean;
+  lourde: number;
+  jeune: number;
   /** Cou et épaules, en px. */
   cou: { x: number; y: number; long: number; demi: number };
   ep: { demi: number; pente: number; baisse: number };
@@ -58,7 +65,20 @@ interface Type {
   cou: number; couDemi: number; epaules: number; pente: number;
   peaux: { couches: Couleur[]; ombre: Couleur; rouge: Couleur }[];
   barbes: (Barbe | undefined)[];
+  formes: Forme[];
 }
+
+/** Formes de visage : elles s'ajoutent aux proportions du peuple. */
+const FORMES = {
+  ovale: { w: 1, h: 1, front: 0, pommette: 0, joue: 0, machoire: 1, menton: 1, long: 0 },
+  ronde: { w: 1.05, h: 0.96, front: 0.01, pommette: -0.02, joue: 0.09, machoire: 1.03, menton: 0.95, long: -0.02 },
+  carree: { w: 1.03, h: 0.98, front: 0.03, pommette: 0, joue: 0.02, machoire: 1.17, menton: 1.3, long: -0.008 },
+  longue: { w: 0.92, h: 1.07, front: -0.01, pommette: 0, joue: -0.03, machoire: 0.99, menton: 1, long: 0.022 },
+  coeur: { w: 1.02, h: 0.99, front: 0.06, pommette: 0.05, joue: -0.05, machoire: 0.84, menton: 0.72, long: 0.008 },
+  poire: { w: 1, h: 1, front: -0.06, pommette: -0.02, joue: 0.1, machoire: 1.13, menton: 1.1, long: 0 },
+  anguleuse: { w: 0.97, h: 1.03, front: 0, pommette: 0.07, joue: -0.1, machoire: 1.03, menton: 0.82, long: 0.022 },
+} as const;
+type Forme = keyof typeof FORMES;
 
 const BRUN = "#6b4326";
 const YEUX = ["#5a3c22", "#5a3c22", "#6f7f2c", "#4d6480", "#7a6a4a", "#3c2a1c"];
@@ -78,6 +98,7 @@ const TYPES: Record<IdPeuple, Type> = {
     h: 104, w: [40, 45], top: 24, vOeil: 0.5, vNez: 0.695, vBouche: 0.805, front: [0.94, 1.02], pommette: [0, 0.07], joue: [-0.04, 0.05], machoire: [0.86, 1.08], menton: [0.85, 1.15], mentonLong: [-0.01, 0.035], arcade: [0, 0.04],
     oeil: { larg: [0.92, 1.08], ouvert: [0.85, 1.05], incline: [-1.2, 1.6], couleurs: YEUX }, sourcil: { epais: [2, 3.4], arque: [0.6, 1.6] },
     nez: { types: ["droit", "busque", "retrousse", "epate", "pointu", "rond", "bosse"], long: [0.85, 1.15], large: [0.85, 1.2] }, bouche: { large: [0.85, 1.12], levres: [0.75, 1.3] },
+    formes: ["ovale", "ronde", "carree", "longue", "coeur", "poire", "anguleuse"],
     oreille: "ronde", cou: 14, couDemi: 17, epaules: 88, pente: 6,
     peaux: [CLAIRE, CLAIRE, HALEE, HALEE, OLIVE, BRUNE, FONCEE, EBENE],
     barbes: [undefined, undefined, undefined, "chaume", "chaume", "moustache", "courte", "courte", "pleine", "bouc"],
@@ -86,6 +107,7 @@ const TYPES: Record<IdPeuple, Type> = {
     h: 98, w: [50, 54], top: 40, vOeil: 0.485, vNez: 0.715, vBouche: 0.835, front: [0.94, 1], pommette: [0.04, 0.1], joue: [0.03, 0.1], machoire: [1.12, 1.26], menton: [1.25, 1.5], mentonLong: [-0.03, 0], arcade: [0.05, 0.09],
     oeil: { larg: [0.82, 0.92], ouvert: [0.72, 0.88], incline: [-1.6, 0], couleurs: ["#4d6480", "#5a3c22", "#6d6a66", "#3c2a1c"] }, sourcil: { epais: [4, 5.6], arque: [0.2, 0.9] },
     nez: { types: ["rond", "epate", "bosse", "busque"], long: [1.1, 1.3], large: [1.4, 1.75] }, bouche: { large: [0.95, 1.12], levres: [0.7, 1] },
+    formes: ["ronde", "carree", "poire", "ovale", "anguleuse"],
     oreille: "naine", cou: 3, couDemi: 25, epaules: 98, pente: 2,
     peaux: [ROUGEAUDE, ROUGEAUDE, HALEE, CLAIRE, BRUNE, FONCEE],
     barbes: ["naine", "tresses", "fourche", "pleine"],
@@ -93,7 +115,8 @@ const TYPES: Record<IdPeuple, Type> = {
   elfe: {
     h: 105, w: [37.5, 41], top: 22, vOeil: 0.505, vNez: 0.69, vBouche: 0.79, front: [0.98, 1.06], pommette: [0.02, 0.07], joue: [-0.07, -0.02], machoire: [0.8, 0.9], menton: [0.68, 0.86], mentonLong: [0.01, 0.035], arcade: [-0.01, 0.01],
     oeil: { larg: [1.22, 1.36], ouvert: [0.95, 1.1], incline: [2.6, 4], couleurs: ["#6f7f2c", "#4d6480", "#c99a3c", "#5c3a5a", "#5a3c22"] }, sourcil: { epais: [1.2, 1.8], arque: [1.6, 2.6] },
-    nez: { types: ["droit", "pointu", "busque"], long: [0.95, 1.15], large: [0.62, 0.78] }, bouche: { large: [0.78, 0.92], levres: [0.9, 1.25] },
+    nez: { types: ["droit", "pointu", "busque", "retrousse", "bosse"], long: [0.92, 1.18], large: [0.62, 0.78] }, bouche: { large: [0.78, 0.92], levres: [0.9, 1.25] },
+    formes: ["ovale", "longue", "coeur", "anguleuse", "ronde"],
     oreille: "elfe", cou: 25, couDemi: 12, epaules: 74, pente: 12,
     peaux: [{ couches: [[SIENNE, 0.1], [INDIGO, 0.05]], ombre: [INDIGO, 0.17], rouge: [SIENNE, 0.12] }, CLAIRE, { couches: [[OCRE, 0.24], [SIENNE, 0.1]], ombre: [GRIS, 0.22], rouge: [SIENNE, 0.14] }, BRUNE, EBENE],
     barbes: [undefined],
@@ -101,7 +124,8 @@ const TYPES: Record<IdPeuple, Type> = {
   halfelin: {
     h: 92, w: [45, 48], top: 50, vOeil: 0.535, vNez: 0.71, vBouche: 0.82, front: [0.98, 1.04], pommette: [0.01, 0.05], joue: [0.05, 0.12], machoire: [0.98, 1.08], menton: [0.85, 1.05], mentonLong: [-0.045, -0.015], arcade: [-0.01, 0.01],
     oeil: { larg: [1, 1.12], ouvert: [1.08, 1.25], incline: [-0.8, 1.2], couleurs: ["#5a3c22", "#7a6a4a", "#6f7f2c", "#5a3c22"] }, sourcil: { epais: [2, 3.2], arque: [1.2, 2.2] },
-    nez: { types: ["rond", "retrousse", "rond", "epate"], long: [0.72, 0.88], large: [1.05, 1.3] }, bouche: { large: [1, 1.2], levres: [0.8, 1.1] },
+    nez: { types: ["rond", "retrousse", "epate", "droit", "busque"], long: [0.72, 0.88], large: [1.05, 1.3] }, bouche: { large: [1, 1.2], levres: [0.8, 1.1] },
+    formes: ["ronde", "poire", "ovale", "coeur", "carree"],
     oreille: "halfelin", cou: 8, couDemi: 15, epaules: 70, pente: 10,
     peaux: [ROUGEAUDE, HALEE, HALEE, CLAIRE, OLIVE, BRUNE, FONCEE],
     barbes: [undefined, undefined, "favoris"],
@@ -109,7 +133,8 @@ const TYPES: Record<IdPeuple, Type> = {
   gnome: {
     h: 106, w: [42, 45], top: 38, vOeil: 0.575, vNez: 0.765, vBouche: 0.86, front: [1.1, 1.18], pommette: [0.04, 0.1], joue: [-0.03, 0.05], machoire: [0.88, 1], menton: [0.74, 0.95], mentonLong: [-0.01, 0.02], arcade: [0, 0.03],
     oeil: { larg: [1.08, 1.22], ouvert: [1.12, 1.32], incline: [-0.5, 1.6], couleurs: ["#4d6480", "#6f7f2c", "#c99a3c", "#5c3a5a", "#5a3c22"] }, sourcil: { epais: [2.6, 4.4], arque: [1.8, 3.2] },
-    nez: { types: ["pointu", "rond", "busque", "bosse"], long: [1.35, 1.65], large: [1.15, 1.45] }, bouche: { large: [0.9, 1.15], levres: [0.6, 0.85] },
+    nez: { types: ["pointu", "rond", "busque", "bosse", "retrousse"], long: [1.35, 1.65], large: [1.15, 1.45] }, bouche: { large: [0.9, 1.15], levres: [0.6, 0.85] },
+    formes: ["ovale", "coeur", "longue", "poire", "ronde", "anguleuse"],
     oreille: "gnome", cou: 8, couDemi: 11, epaules: 58, pente: 9,
     peaux: [{ couches: [[OCRE, 0.34], [SIENNE, 0.14]], ombre: ombreFroide, rouge: [SIENNE, 0.3] }, { couches: [["#9a6a3c", 0.4]], ombre: [GRIS, 0.26], rouge: [SIENNE, 0.26] }, ROUGEAUDE, BRUNE],
     barbes: [undefined, "pointe", "pointe", "moustache", "favoris"],
@@ -117,7 +142,8 @@ const TYPES: Record<IdPeuple, Type> = {
   orc: {
     h: 104, w: [50, 54], top: 38, vOeil: 0.455, vNez: 0.645, vBouche: 0.79, front: [0.82, 0.9], pommette: [0.05, 0.1], joue: [0, 0.06], machoire: [1.28, 1.42], menton: [1.35, 1.6], mentonLong: [0, 0.03], arcade: [0.05, 0.08],
     oeil: { larg: [0.84, 0.94], ouvert: [0.7, 0.84], incline: [0.4, 2], couleurs: ["#c99a3c", "#8a4d2a", "#5a3c22", "#c99a3c"] }, sourcil: { epais: [3.4, 4.8], arque: [-0.3, 0.5] },
-    nez: { types: ["epate"], long: [0.7, 0.85], large: [1.45, 1.75] }, bouche: { large: [1.25, 1.42], levres: [0.7, 1] },
+    nez: { types: ["epate", "bosse", "epate", "rond", "busque"], long: [0.7, 0.9], large: [1.45, 1.75] }, bouche: { large: [1.25, 1.42], levres: [0.7, 1] },
+    formes: ["carree", "poire", "ovale", "anguleuse", "longue"],
     oreille: "orc", cou: 2, couDemi: 31, epaules: 100, pente: 12,
     peaux: [
       { couches: [[VESSIE, 0.4], [GRIS, 0.16]], ombre: ["#3c4630", 0.26], rouge: [SIENNE, 0.14] },
@@ -182,16 +208,25 @@ const CHEVEUX: Record<string, [Couleur, string]> = {
 export const COULEURS_DESSINEES = Object.keys(CHEVEUX);
 const NOMS_COULEUR = Object.keys(CHEVEUX).sort((a, b) => b.length - a.length);
 /** Couleur connue des tables, sinon la plus proche par le mot (« brune », « rousse », « poivre et sel »). */
-export function couleurCheveux(texte: string): string {
+export const couleurCheveux = (texte: string): string => couleurDite(texte) ?? "bruns";
+/** undefined si le texte ne dit aucune couleur. */
+export function couleurDite(texte: string): string | undefined {
   if (CHEVEUX[texte]) return texte;
   const t = texte.toLowerCase();
   const direct = NOMS_COULEUR.find((c) => t.includes(c.replace(/s$/, "")));
   if (direct) return direct;
-  const mots: [RegExp, string][] = [[/bru/, "bruns"], [/noir|jais/, "noirs"], [/châtain/, "châtains"], [/blond|paille/, "blonds"], [/rou[xs]/, "roux"], [/argent/, "argentés"], [/poivre|grison/, "grisonnants"], [/gris/, "gris"], [/blanc/, "blancs"]];
-  return mots.find(([r]) => r.test(t))?.[1] ?? "bruns";
+  const mots: [RegExp, string][] = [[/bru/, "bruns"], [/noir|jais/, "noirs"], [/châtain/, "châtains"], [/blond|paille/, "blonds"], [/rou(x|ss)/, "roux"], [/argent/, "argentés"], [/poivre|grison/, "grisonnants"], [/gris/, "gris"], [/blanc/, "blancs"]];
+  return mots.find(([r]) => r.test(t))?.[1];
 }
 
 const borne = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
+/** Avant 21 ans, pas de barbe ; ensuite elle pousse. Les nains commencent plus tôt et vont plus loin. */
+function barbeSelonAge(b: Barbe | undefined, age: number, peuple: IdPeuple): Barbe | undefined {
+  const fournie = b && !["chaume", "moustache", "favoris"].includes(b);
+  if (peuple === "nain") return !fournie ? b : age < 24 ? "chaume" : age < 32 ? "courte" : b;
+  return age < 21 ? undefined : age < 27 && fournie ? "chaume" : b;
+}
 
 export function morphologie(a: Apparence, alea: Alea, options: { epauleBasse?: boolean; barbe?: Barbe | "aucune"; peau?: "svirfneblin" } = {}): Morpho {
   const T = TYPES[a.peuple];
@@ -201,10 +236,13 @@ export function morphologie(a: Apparence, alea: Alea, options: { epauleBasse?: b
   // Tirages dans un ordre fixe : chaque trait a sa place, quoi que dise le reste.
   const t = alea.derive("traits");
   const entre = ([x, y]: Plage) => t.entre(x, y);
-  const vieux = borne((age - 40) / 35, 0, 1);
-  const jeune = borne((27 - age) / 10, 0, 1);
-  const w = entre(T.w) * (c.w ?? 1) * (femme ? 0.96 : 1);
-  const h = T.h * t.entre(0.98, 1.03) * (femme ? 0.98 : 1);
+  /** Tirage élargi : les visages d'un même peuple s'éloignent les uns des autres sans quitter leur famille. */
+  const large = ([x, y]: Plage, k = 0.5) => t.entre(x - (y - x) * k, y + (y - x) * k);
+  const vieux = borne((age - 34) / 41, 0, 1);
+  const jeune = borne((34 - age) / 16, 0, 1);
+  const F = FORMES[t.choisir(T.formes)];
+  const w = entre(T.w) * (c.w ?? 1) * (femme ? 0.96 : 1) * F.w;
+  const h = T.h * t.entre(0.98, 1.03) * (femme ? 0.98 : 1) * F.h * (1 - jeune * 0.035);
   const top = T.top + (c.top ?? 0) + vieux * 5;
   const demi = Math.min(99, T.epaules * (c.ep ?? 1) * (femme ? 0.9 : 1) * (1 - vieux * 0.06) * (1 - jeune * 0.07));
   const long = Math.max(0, T.cou + (c.couL ?? 0) - vieux * 3);
@@ -213,34 +251,35 @@ export function morphologie(a: Apparence, alea: Alea, options: { epauleBasse?: b
   const barbes = t.choisir(T.barbes);
   const nez = t.choisir(T.nez.types);
   const peau = options.peau === "svirfneblin" ? SVIRFNEBLIN : t.choisir(T.peaux);
-  const oeil = { larg: entre(T.oeil.larg), ouvert: entre(T.oeil.ouvert) * (1 - vieux * 0.16) * (1 + jeune * 0.12), incline: entre(T.oeil.incline) - vieux * 1.4, couleur: t.choisir(T.oeil.couleurs) };
+  const oeil = { larg: large(T.oeil.larg) * (1 + jeune * 0.05), ouvert: large(T.oeil.ouvert, 0.35) * (1 - vieux * 0.18) * (1 + jeune * 0.16), incline: large(T.oeil.incline, 0.4) - vieux * 1.4, couleur: t.choisir(T.oeil.couleurs) };
   const taches = t.suivant() < (a.peuple === "halfelin" ? 0.4 : 0.14) && peau !== FONCEE && peau !== EBENE;
   const nom = couleurCheveux(a.cheveux.couleur);
   const [teinte, trait] = CHEVEUX[nom]!;
-  const barbe = options.barbe === "aucune" ? undefined : (options.barbe ?? (femme || (age < 21 && a.peuple !== "nain") ? undefined : barbes));
+  const barbe = options.barbe === "aucune" ? undefined : (options.barbe ?? barbeSelonAge(femme ? undefined : barbes, age, a.peuple));
   return {
     cx, top, h, w, age, femme, peuple: a.peuple,
-    vOeil: T.vOeil + t.entre(-0.008, 0.008), vNez: T.vNez + vieux * 0.01, vBouche: T.vBouche + vieux * 0.008,
-    front: entre(T.front),
-    pommette: entre(T.pommette) + vieux * 0.03,
-    joue: entre(T.joue) + (c.joue ?? 0) - vieux * 0.05 + jeune * 0.05,
-    machoire: entre(T.machoire) * (c.mach ?? 1) * (femme ? 0.88 : 1),
-    menton: entre(T.menton) * (femme ? 0.82 : 1),
-    mentonLong: entre(T.mentonLong),
+    vOeil: T.vOeil + t.entre(-0.016, 0.016) + jeune * 0.012, vNez: T.vNez + vieux * 0.01 + t.entre(-0.014, 0.014), vBouche: T.vBouche + vieux * 0.008 + t.entre(-0.008, 0.01),
+    front: entre(T.front) + F.front,
+    pommette: entre(T.pommette) + vieux * 0.03 - jeune * 0.02 + F.pommette,
+    joue: entre(T.joue) + (c.joue ?? 0) - vieux * 0.06 + jeune * 0.08 + F.joue,
+    machoire: entre(T.machoire) * (c.mach ?? 1) * (femme ? 0.88 : 1) * F.machoire * (1 - jeune * 0.07),
+    menton: entre(T.menton) * (femme ? 0.82 : 1) * F.menton,
+    mentonLong: entre(T.mentonLong) + F.long - jeune * 0.012,
     arcade: entre(T.arcade) * (femme ? 0.6 : 1),
     oeil,
-    sourcil: { epais: entre(T.sourcil.epais) * (femme ? 0.72 : 1) * (1 + vieux * 0.15), arque: entre(T.sourcil.arque) * (femme ? 1.25 : 1) },
-    nez: { type: nez, long: entre(T.nez.long) * (1 + vieux * 0.16) * (1 - jeune * 0.1), large: entre(T.nez.large) * (femme ? 0.9 : 1) * (1 + vieux * 0.12) * (1 - jeune * 0.08) },
-    bouche: { large: entre(T.bouche.large), levres: entre(T.bouche.levres) * (femme ? 1.25 : 1) * (1 - vieux * 0.35) },
-    oreille: { type: T.oreille, k: t.entre(0.92, 1.1) * (1 + vieux * 0.16) },
+    sourcil: { epais: large(T.sourcil.epais, 0.45) * (femme ? 0.72 : 1) * (1 + vieux * 0.2) * (1 - jeune * 0.22), arque: large(T.sourcil.arque, 0.8) * (femme ? 1.25 : 1) },
+    nez: { type: nez, long: large(T.nez.long, 0.7) * (1 + vieux * 0.18) * (1 - jeune * 0.16), large: large(T.nez.large, 0.5) * (femme ? 0.9 : 1) * (1 + vieux * 0.12) * (1 - jeune * 0.12) },
+    bouche: { large: large(T.bouche.large, 0.35), levres: large(T.bouche.levres, 0.35) * (femme ? 1.25 : 1) * (1 - vieux * 0.38) * (1 + jeune * 0.12) },
+    oreille: { type: T.oreille, k: t.entre(0.84, 1.14) * (1 + vieux * 0.16) },
     ...(barbe ? { barbe } : {}),
     crocs: a.peuple === "orc",
     taches,
-    cou: { x: cx + w * 0.17 + voute * 0.7, y: top + h + long, long, demi: T.couDemi * (c.cou ?? 1) * (femme ? 0.84 : 1) },
+    ecart: t.entre(-0.045, 0.045), implant: t.entre(-0.03, 0.028), pointe: t.suivant() < 0.3 ? t.entre(0.025, 0.05) : 0, fossette: t.suivant() < 0.22, lourde: t.suivant() < 0.3 ? 1 : 0, jeune,
+    cou: { x: cx + w * 0.17 + voute * 0.7, y: top + h + long, long, demi: T.couDemi * (c.cou ?? 1) * (femme ? 0.84 : 1) * (1 - jeune * 0.12) },
     ep: { demi, pente: T.pente + vieux * 4 + (voute > 10 ? 4 : 0), baisse: options.epauleBasse ? 16 : 0 },
     voute,
     peau,
-    cheveux: { teinte, trait, boucles: / bouclés/.test(nom), meches: nom === "grisonnants" },
+    cheveux: { teinte, trait, boucles: /boucl|fris/.test(`${nom} ${a.cheveux.couleur} ${a.cheveux.coupe}`), meches: nom === "grisonnants" },
   };
 }
 

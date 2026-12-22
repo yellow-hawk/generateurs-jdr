@@ -105,8 +105,10 @@ function verifierApparence(v: unknown, ou: string): void {
   for (const c of ["marques", "objets"])
     liste(a[c], `${ou}.${c}`).forEach((d, i) => {
       const o = objet(d, `${ou}.${c}[${i}]`);
-      textes(o, `${ou}.${c}[${i}]`, ["texte", "cause"]);
-      parmi(o.source, `${ou}.${c}[${i}].source`, ["metier", "passe", "secret"]);
+      texte(o.texte, `${ou}.${c}[${i}].texte`);
+      // Un détail lu dans une page écrite à la main n'a ni cause ni source.
+      facultatifs(o, `${ou}.${c}[${i}]`, "string", ["cause"]);
+      if (o.source !== undefined) parmi(o.source, `${ou}.${c}[${i}].source`, ["metier", "passe", "secret"]);
       parmi(o.visible, `${ou}.${c}[${i}].visible`, ["joueurs", "mj"]);
     });
 }

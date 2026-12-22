@@ -3,7 +3,7 @@
 // (core/vue.ts l'a déjà retiré en version joueurs) ; il se dessine à la garance.
 import { creerAlea } from "../../core/alea";
 import type { Apparence } from "../../core/pnj";
-import { barbe, chapeau, type Chapeau, cheveuxDerriere, cheveuxDevant, cheveuxSurEpaule, lireCoupe, type OptionsCheveux } from "./cheveux";
+import { barbe, chapeau, type Chapeau, cheveuxDerriere, cheveuxDevant, cheveuxSurEpaule, lireCoupe, tresseLointaine, type OptionsCheveux } from "./cheveux";
 import type { Contexte } from "./corps";
 import { BOITE, Croquis, HORS_CADRE } from "./croquis";
 import { type DetailDessine, detailsDe, raccourcir } from "./details";
@@ -47,9 +47,35 @@ export interface OptionsPortrait {
 /** Précisions que seul un PNJ écrit à la main peut demander. */
 const BARBE_IMPOSEE: [RegExp, Barbe | "aucune"][] = [[/imberbe|rasé de près/, "aucune"], [/chaume|mal rasé/, "chaume"], [/moustache/, "moustache"], [/bouc\b/, "bouc"], [/barbe courte/, "courte"], [/barbe/, "pleine"]];
 
-export function dessinerPortrait(a: Apparence, graine: string, { vignette = false }: OptionsPortrait = {}): Portrait {
+/** Détails de l'épaule et du col, en plus de ceux qui pendent au cou : une mèche les cacherait. */
+const BUSTE = new Set(["torchon", "suie-col", "doublure-raide", "epaule-basse", "griffes-cou", "sursaut", "crible", "ballot"]);
+const EPAULE = new Set(["suie-col", "doublure-raide", "fibule-envers", "lampe-col"]);
+
+/** Couches de la tête : elles seules décident de la place laissée aux croquis de marge. */
+const TETE = new Set(["peau", "oreille", "cheveux", "couvre-chef", "barbe"]);
+/** Bord droit que la tête ne dépasse pas : au-delà commencent les croquis. */
+const BORD_TETE = FEUILLE.marge - 10 - BOITE.l - 5;
+
+/** Point le plus à droite de la tête, lu dans ses tracés. */
+function bordTete(couches: readonly Couche[]): number {
+  let x = 0;
+  for (const c of couches) if (TETE.has(c.nom)) for (const t of c.traces) for (const m of t.d.matchAll(/(-?[\d.]+),/g)) x = Math.max(x, Number(m[1]));
+  return x;
+}
+
+export function dessinerPortrait(a: Apparence, graine: string, o: OptionsPortrait = {}): Portrait {
+  const p = tracer(a, graine, o, 1);
+  if (o.vignette) return p;
+  // Tête large (nains, chapeaux, grandes oreilles) : tout le buste rétrécit, avec ou sans croquis, donc pareil pour joueurs et MJ.
+  const x = bordTete(p.figure);
+  return x > BORD_TETE ? tracer(a, graine, o, Math.max(0.75, BORD_TETE / x)) : p;
+}
+
+function tracer(a: Apparence, graine: string, { vignette = false }: OptionsPortrait, k: number): Portrait {
   const base = `${graine}/portrait${a.visage ? `~${a.visage}` : ""}`;
   const alea = creerAlea(base);
+  // Le sens du buste et le foulard ne changent pas avec « Autre visage ».
+  const fixe = creerAlea(`${graine}/portrait`);
   const details = detailsDe(a).filter((d) => !vignette || d.detail.visible !== "mj");
   const surCorps = details.filter((d) => d.fiche?.corps);
   // Le visage ne dépend que de ce que tout le monde voit : il ne change pas entre la version joueurs et la version MJ.
@@ -62,24 +88,27 @@ export function dessinerPortrait(a: Apparence, graine: string, { vignette = fals
   const m = morphologie(a, alea, { epauleBasse: surCorps.some((d) => d.fiche!.corps!.epauleBasse), ...(demandee ? { barbe: demandee } : {}), ...(/peau grise/.test(a.carrure) ? { peau: "svirfneblin" as const } : {}) });
   // Un objet au cou doit se voir : la barbe longue raccourcit.
   if (m.barbe && ["naine", "fourche", "tresses", "pleine"].includes(m.barbe) && publics.some((d) => d.fiche!.corps!.poitrine)) m.barbe = "courte";
+  // Une marque au cou aussi : il ne garde que la moustache.
+  if (m.barbe && m.barbe !== "favoris" && publics.some((d) => d.fiche!.id === "griffes-cou")) m.barbe = "moustache";
   // L'oreille droite n'est visible que si le visage regarde vers la droite de la feuille.
   // Sinon il ne se tourne que si aucune flèche ne doit traverser la tête.
-  const vuDroite = publics.some((d) => d.fiche!.corps!.cote === "droite") || (alea.derive("sens").suivant() < 0.35 && !publics.length);
+  const vuDroite = publics.some((d) => d.fiche!.corps!.cote === "droite") || (fixe.derive("sens").suivant() < 0.35 && !publics.length);
   const c = new Corps(m);
   // Tourné, l'épaule proche passe à gauche : on recule la figure pour qu'elle tienne dans la feuille.
   const axe = m.cx * 2 + Math.max(0, 6 - (m.cx * 2 - c.b(1.03, 0)[0]));
   const p = new Pinceau(base);
 
+  const derriere = (d: DetailDessine) => !!d.fiche!.corps!.derriere;
   const coupe = lireCoupe(a.cheveux.coupe);
   const ch: Chapeau | undefined = surCorps.map((d) => d.fiche!.corps!.chapeau).find(Boolean) ?? (details.some((d) => d.fiche?.id === "chapeau-paille") ? "paille" : tenue.chapeau);
-  const oc: OptionsCheveux = { coupe, tissu: alea.derive("tissu").choisir([INDIGO, LAQUE, OCRE, VESSIE, SIENNE]), ...(tenue.farine ? { farine: true } : {}) };
+  const oc: OptionsCheveux = { coupe, tissu: fixe.derive("tissu").choisir([INDIGO, LAQUE, OCRE, VESSIE, SIENNE]), ...(tenue.farine ? { farine: true } : {}), degage: surCorps.some((d) => (d.fiche!.corps!.poitrine || BUSTE.has(d.fiche!.id))) };
   // Sous un chapeau, un foulard reste un foulard ; sous un foulard de métier, la coiffure ne se voit plus.
   const coiffe: OptionsCheveux = ch === "foulard" ? { ...oc, coupe: "foulard", tissu: OCRE } : oc;
   const couvert = coiffe.coupe === "foulard" || (!!ch && ch !== "foulard");
 
   let rang = 0;
   const contextes = new Map<DetailDessine, Contexte>();
-  for (const d of surCorps) contextes.set(d, { p, c, couvert, poitrine: Math.max(34, profondeur(tenue) + 6), rang: d.fiche!.corps!.poitrine ? rang++ : 0 });
+  for (const d of surCorps) contextes.set(d, { p, c, couvert, poitrine: Math.min(Math.max(34, profondeur(tenue) + 6), 184 - m.cou.y), epaulePrise: surCorps.some((x) => EPAULE.has(x.fiche!.id)), rang: d.fiche!.corps!.poitrine ? rang++ : 0 });
   const poser = (d: DetailDessine) => {
     p.couche(`detail:${d.fiche!.id}`);
     if (d.detail.visible === "mj") p.encre = GARANCE;
@@ -87,20 +116,27 @@ export function dessinerPortrait(a: Apparence, graine: string, { vignette = fals
     p.encre = "#3a2c22";
   };
   const poserListe = (f: (d: DetailDessine) => boolean) => surCorps.filter(f).forEach(poser);
-  const derriere = (d: DetailDessine) => !!d.fiche!.corps!.derriere;
   /** Marques du visage : avant les cheveux, pour qu'une mèche passe devant. */
   const VISAGE = ["joues-grelees", "bleu-pommette", "cernes", "cicatrice-joue", "nez-casse"];
 
   let tempsMarge: Couche[] = [];
   const reserves: number[] = [];
   const notes: Note[] = [];
-  const dansSens = (f: () => void) => p.dans({ x: 0, y: 0, ...(vuDroite ? { miroir: axe } : {}) }, f);
+  const haut = FEUILLE.h * (1 - k);
+  const dansSens = (f: () => void) => p.dans({ x: 0, y: haut, k, ...(vuDroite ? { miroir: axe } : {}) }, f);
+  /** De la figure à la feuille. */
+  const place = ([x, y]: Point, miroir = vuDroite): Point => [(miroir ? axe - x : x) * k, haut + y * k];
 
-  poserListe(derriere);
+  p.dans({ x: 0, y: haut, k }, () => poserListe((d) => d.fiche!.id === "dos-mur"));
   dansSens(() => {
     cheveuxDerriere(p, c, coiffe);
+  });
+  // Porté sur le dos : par-dessus les cheveux, sous la tête et les épaules.
+  p.dans({ x: 0, y: haut, k }, () => poserListe((d) => derriere(d) && d.fiche!.id !== "dos-mur"));
+  dansSens(() => {
     cou(p, c, profondeur(tenue) + 6);
     vetements(p, c, tenue);
+    if (tenue.chapeau !== "foulard") tresseLointaine(p, c, coiffe);
     poserListe((d) => d.fiche!.id === "griffes-cou" || d.fiche!.id === "suie-col" || d.fiche!.id === "doublure-raide" || d.fiche!.id === "epaule-basse" || d.fiche!.id === "sursaut");
     poserListe((d) => !!d.fiche!.corps!.poitrine);
     tete(p, c);
@@ -127,12 +163,12 @@ export function dessinerPortrait(a: Apparence, graine: string, { vignette = fals
       const x = contextes.get(d);
       if (!x) return undefined;
       const [u, v] = d.fiche!.corps!.ancre(x);
-      return [vuDroite && !derriere(d) ? axe - u : u, v];
+      return place([u, v], vuDroite && !derriere(d));
     };
     const retenus = details.slice(0, 3);
     // Les ancres du haut prennent les rangées du haut, les croquis ce qui reste.
-    const ccx = vuDroite ? axe - m.cx : m.cx;
-    const loin = (b: Point) => b[0] < ccx - 14 && b[1] < m.top + 95;
+    const [ccx, ctop] = place([m.cx, m.top]);
+    const loin = (b: Point) => b[0] < ccx - 14 && b[1] < ctop + 95 * k;
     // Deux flèches qui passent au-dessus du crâne : la plus lointaine part de plus haut et fait la plus grande boucle.
     const places = placer(retenus.map((d) => { const b = ancre(d); return b && (loin(b) ? b[0] * 0.2 - 10 : b[1]); }));
     const boucles = retenus.map(ancre).filter((b): b is Point => !!b && loin(b)).sort((x, y) => x[0] - y[0]);
@@ -153,18 +189,19 @@ export function dessinerPortrait(a: Apparence, graine: string, { vignette = fals
         q.dans({ x: FEUILLE.marge - 10 - BOITE.l, y: y0 + 2 }, () => d.fiche!.croquis!(new Croquis(q, m)));
       } else if (but) {
         q.couche(`fleche:${d.fiche!.id}`);
-        fleche(q, depart, but, ccx, m.top, loin(but) ? boucles.findIndex((b) => b[0] === but[0]) : -1);
+        fleche(q, depart, but, ccx, ctop, loin(but) ? boucles.findIndex((b) => b[0] === but[0]) : -1);
       }
     });
     tempsMarge = q.couches;
   }
 
-  const large = Math.max(m.h * 1.28, m.w * 2.9) * (ch ? 1.1 : 1);
+  const [tx, ty] = place([m.cx + m.w * 0.12, m.top + m.h * 0.47]);
+  const large = k * Math.max(m.h * 1.28, m.w * 2.9) * (ch ? 1.1 : 1);
   return {
     figure,
     marge: tempsMarge,
     notes: notes.sort((x, y) => x.rangee - y.rangee),
-    tete: { x: (vuDroite ? axe - m.cx - m.w * 0.12 : m.cx + m.w * 0.12) - large / 2, y: m.top + m.h * 0.47 - large / 2 - (ch ? 4 : 0), c: large },
+    tete: { x: tx - large / 2, y: ty - large / 2 - (ch ? 4 : 0), c: large },
     reserves: reserves.sort(),
     nonDessines: details.filter((d) => !d.fiche).map((d) => d.detail.texte),
   };
