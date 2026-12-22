@@ -112,6 +112,10 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
     obstacles.push(boite(x - 12, y - 12, 24, 24));
   }
 
+  // La rose des vents choisit son coin sans les cercles du MJ : elle est au même endroit pour tout le monde.
+  const vide = new Etiqueteur(boite(38, 36, 544, 648), [...obstacles], main("etiquettes"));
+  const rose = (["564 590", "70 470", "564 330", "70 96", "300 640"] as const).map((s) => s.split(" ").map(Number) as [number, number]).find(([x, y]) => vide.libre(boite(x - 26, y - 44, 52, 74), 4));
+
   // ----- cercles et flèches du MJ, avant les noms : aucun nom ne doit finir sous une flèche
   const mj: El[] = [];
   const m0 = main("mj");
@@ -125,6 +129,7 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
         return [x + Math.cos(a) * r[0] * (1 + i * 0.006), y + Math.sin(a) * r[1] * (1 + i * 0.006)] as Point;
       });
       mj.push({ k: "trait", d: m.plume(tour, { w: 2.4 }), c: "garance" });
+      obstacles.push(...boitesTrace(tour, 1));
       if (e.vrai) {
         const [vx, vy] = X(e.vrai);
         const L = Math.hypot(vx - x, vy - y);
@@ -138,7 +143,6 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
     });
 
   const et = new Etiqueteur(boite(38, 36, 544, 648), obstacles, main("etiquettes"), gros);
-  const rose = (["564 590", "70 470", "564 330", "70 96", "300 640"] as const).map((s) => s.split(" ").map(Number) as [number, number]).find(([x, y]) => et.libre(boite(x - 26, y - 44, 52, 74), 4));
   if (rose) {
     const [x, y] = rose;
     trait(`M${x} ${y - 25}L${x + 4} ${y - 4}L${x + 25} ${y}L${x + 4} ${y + 4}L${x} ${y + 25}L${x - 4} ${y + 4}L${x - 25} ${y}L${x - 4} ${y - 4}Z`, 1);
@@ -151,6 +155,8 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
   // ----- noms gravés
   et.sacres = region.points.filter((p) => p.zone === undefined).map((p) => boite(X(p.p)[0] - 12, X(p.p)[1] - 12, 24, 24));
   c.parcelles.forEach((p) => et.placer({ lignes: [p.nom], t: 14, police: "grav", gras: true, p: X(p.c), r: 2, centre: true, max: 30 }));
+  // Un nom de lieu sur une parcelle se lirait comme le sien.
+  for (const p of c.parcelles) et.reserver(boite(X(p.c)[0] - p.rx * 540, X(p.c)[1] - p.ry * 620, p.rx * 1080, p.ry * 1240));
   const ordre = [...region.points].sort((p, q) => rang(p.genre) - rang(q.genre));
   for (const p of ordre) {
     if (p.zone !== undefined) continue;

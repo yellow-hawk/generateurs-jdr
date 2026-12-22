@@ -151,13 +151,21 @@ export function dessinerPlan(graine: string, plan: PlanVu, mj: boolean, o: Optio
     solSet = solDe(cases);
     formes.set(s.id, contourDe(cases, main(`salle-${s.id}`), !!s.masque));
   }
-  for (const p of plan.passages) for (const [x, y] of p.cases) {
+  for (const p of plan.passages) for (const [x, y] of creuse && !secrets.has(p.id) ? [] : p.cases) {
     const [X0, Y0] = P(x, y);
     els.push({ k: "trait", d: `M${X0 - 0.4},${Y0 - 0.4}h${c + 0.8}v${c + 0.8}h${-c - 0.8}Z`, c: "papier" });
+  }
+  if (creuse) {
+    // Dans la roche, le lavis des couloirs suit la paroi : un seul fond, sous les salles, sans case qui dépasse.
+    const m = main("fond");
+    solSet = new Set([...aQui].filter(([, id]) => !secrets.has(id)).map(([k]) => k));
+    const tours = contours(solSet, (x, y, X, Y) => !solSet.has(cle(X, Y)) || !solSet.has(cle(x, y))).map((l) => lisse(l, m));
+    els.push({ k: "trait", d: tours.map((t) => chemin(t, true)).join(""), c: "papier" }, { k: "lavis", d: tours.map((t) => m.lavis(t, { jit: 1 })).join(""), c: "gris", o: 0.13, f: m.filtre() });
   }
   for (const s of plan.salles) els.push({ k: "trait", d: chemin(formes.get(s.id)!, true), c: "papier" });
   for (const p of plan.passages) {
     const m = main(`couloir-${p.id}`);
+    if (creuse && !secrets.has(p.id)) continue;
     solSet = solDe(p.cases);
     if (secrets.has(p.id)) els.push({ k: "lavis", d: m.lavis(contourDe(p.cases, m, false), { jit: 1 }), c: "garance", o: 0.12, f: "url(#lv2)" });
     else els.push({ k: "lavis", d: m.lavis(contourDe(p.cases, m, false), { jit: 1.5, dx: 1, dy: 1 }), c: "gris", o: 0.13, f: m.filtre() });

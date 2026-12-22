@@ -48,8 +48,12 @@ const part = (p: Peuplement, t: Terrain, niveau: number, personnages: number, d:
 };
 const possibles = (terrain: Terrain, niveau: number, personnages: number, d: Difficulte): Peuplement[] => {
   const l = PEUPLEMENTS.filter((p) => !p.gardien && (!p.niveaux || (niveau >= p.niveaux[0] && niveau <= p.niveaux[1])) && terrainsDe(p).has(terrain));
-  const forts = l.filter((p) => part(p, terrain, niveau, personnages, d) >= 0.6);
-  return forts.length ? forts : l.filter((p) => part(p, terrain, niveau, personnages, d) >= 0.35);
+  // Assez dangereux d'abord ; à défaut, ce que ce terrain a de plus proche du budget.
+  for (const seuil of [0.6, 0.35, 0.01]) {
+    const r = l.filter((p) => part(p, terrain, niveau, personnages, d) >= seuil);
+    if (r.length) return r;
+  }
+  return l;
 };
 const DIFFICULTES = ["elevee", "moderee", "faible"] as const;
 
@@ -146,9 +150,14 @@ export function ecrireRencontre(d: DemandeRencontre): RencontreEcrite {
   const l = (r: string) => cleDe(mondeId, d.graine, "l", r);
   const c = (r: string) => cleDe(mondeId, d.graine, "c", r);
 
-  const nom = `${capitale(nombreDe(x.groupes) === 1 ? compter(x.groupes[0]!.id, 1) : p.court)} ${T.ou}`;
+  // Trois molosses ne sont pas des cultistes : sans personne du groupe annoncé, le titre nomme qui est là.
+  const gros = [...x.groupes].sort((a, b) => b.n - a.n)[0]!;
+  const annonce = x.groupes.some((g) => g.id === p.membres[0] || CREATURE[g.id]!.conduite === p.conduite);
+  const nom = `${capitale(nombreDe(x.groupes) === 1 ? compter(x.groupes[0]!.id, 1) : annonce ? p.court : gros.n > 1 ? CREATURE[gros.id]!.pluriel : compter(gros.id, 1))} ${T.ou}`;
+  // Le libellé dit la difficulté réelle : à haut niveau, un terrain n'a pas toujours de quoi remplir le budget demandé.
+  const reelle = (["faible", "moderee", "elevee"] as const).find((d) => x.px <= budget(x.niveau, x.personnages, d))!;
   const donnees: DonneesEntite = {
-    resume: `${capitale(qui)}, ${T.ou}${lieu ? `, près ${cite(lieu, "de")}` : ""}. Rencontre ${LIBELLE_DIFFICULTE[x.difficulte]} : ${x.px.toLocaleString("fr-FR")} PX sur ${x.budget.toLocaleString("fr-FR")}, pour ${x.personnages} personnages de niveau ${x.niveau}.`,
+    resume: `${capitale(qui)}, ${T.ou}${lieu ? `, près ${cite(lieu, "de")}` : ""}. Rencontre ${LIBELLE_DIFFICULTE[reelle]} : ${x.px.toLocaleString("fr-FR")} PX sur ${budget(x.niveau, x.personnages, reelle).toLocaleString("fr-FR")}, pour ${x.personnages} personnages de niveau ${x.niveau}.`,
     rencontre: x,
   };
   const liens: Redaction["liens"] = [];
@@ -161,7 +170,7 @@ export function ecrireRencontre(d: DemandeRencontre): RencontreEcrite {
   else cases.push({ id: c("butin"), surEntite: SOI, type: "objet", libelle: "Ce qui reste de leur dernière proie", raison: "le dernier voyageur avait un sac", natureLien: "porte", source: "creatures", ...mj });
   cases.push({ id: c("temoin"), surEntite: SOI, type: "pnj", libelle: `Qui leur a échappé${lieu && lieu.type === "lieu" ? `, ${avec("à", citer(lieu))}` : ""}`, raison: "quelqu'un a donné l'alerte", natureLien: "a-vu", source: "attaches", ...mj });
   const regles: Regle[] = [
-    { titre: "Qui", texte: `${capitale(qui)}.` }, { titre: "Budget", texte: `${x.px} PX sur ${x.budget} (${LIBELLE_DIFFICULTE[x.difficulte]}, ${x.personnages} personnages de niveau ${x.niveau}). FP ${x.niveau} au plus.` },
+    { titre: "Qui", texte: `${capitale(qui)}.` }, { titre: "Budget", texte: `${x.px} PX sur ${x.budget} (difficulté visée : ${LIBELLE_DIFFICULTE[x.difficulte]}, ${x.personnages} personnages de niveau ${x.niveau}). FP ${x.niveau} au plus.` },
     { titre: "But", texte: `${x.but}.` }, { titre: "Attitude", texte: `${x.attitude}.` }, { titre: "Terrain", texte: `${x.usage}.` }, { titre: "Sans combat", texte: `${x.issue}.` }, { titre: "Signe", texte: x.signe },
     ...(donjon ? [{ titre: "Lien", texte: `Mêmes occupants que ${donjon.nom} : ils en viennent.` }] : []),
   ].map((r) => ({ ...r, mjSeul: true }));

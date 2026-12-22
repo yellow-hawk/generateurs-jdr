@@ -106,6 +106,10 @@ export class Etiqueteur {
     this.obstacles.push(b);
     this.ranger(b);
   }
+  /** Garde une place libre d'écritures, sans en faire un obstacle à contrôler. */
+  reserver(b: Boite): void {
+    this.ranger(b);
+  }
   libre(b: Boite, marge = 2): boolean {
     const m = Math.max(marge, 3);
     for (const c of this.cles(b, m)) for (const o of this.grille.get(c) ?? []) if (touche(b, o, marge)) return false;

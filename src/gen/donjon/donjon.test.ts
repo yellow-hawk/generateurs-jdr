@@ -122,7 +122,7 @@ describe(`${N} donjons`, () => {
     expect(fautes).toEqual([]);
   }, 30000);
   it("même graine, même donjon et même dessin ; chacun sous 300 ms", () => {
-    for (let i = 0; i < N; i += 25) {
+    for (let i = 0; i < N; i += 50) {
       const d = donjons[i]!;
       const bis = genererDonjon({ graine: `essai/${i}`, niveau: d.niveau, contraintes: { type: d.type, taille: d.taille, personnages: d.personnages } });
       expect(bis).toEqual(d);

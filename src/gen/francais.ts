@@ -19,8 +19,8 @@ type Page = Pick<Entite, "nom" | "type"> & { donnees?: Entite["donnees"] };
 /** Noms communs qui ouvrent un nom de lieu ou de faction, avec leur genre. */
 const COMMUNS: Record<string, "le" | "la" | "les"> = {};
 const ranger = (article: "le" | "la" | "les", mots: string) => mots.split(" ").forEach((m) => (COMMUNS[m] = article));
-ranger("le", "bois bourg camp château cercle clan col comptoir conseil culte domaine donjon fort gouffre hameau manoir marais monastère moulin ordre palais plateau pont port puits quai relais sanctuaire syndicat temple tombeau val village");
-ranger("la", "abbaye académie auberge bande boutique caserne caverne chapelle charbonnière combe compagnie confrérie crypte ferme forêt forge fosse fraternité garde garnison grange grotte guilde halle lande ligue loge main maison mine ruine scierie société taverne tour vallée ville");
+ranger("le", "repaire tertre caveau tumulus bastion oratoire bois bourg camp château cercle clan col comptoir conseil culte domaine donjon fort gouffre hameau manoir marais monastère moulin ordre palais plateau pont port puits quai relais sanctuaire syndicat temple tombeau val village");
+ranger("la", "cache citadelle nécropole abbaye académie auberge bande boutique caserne caverne chapelle charbonnière combe compagnie confrérie crypte ferme forêt forge fosse fraternité garde garnison grange grotte guilde halle lande ligue loge main maison mine ruine scierie société taverne tour vallée ville");
 ranger("les", "archives bains carrières caves docks écuries entrepôts frères grottes halles landes marais mines ruines sœurs thermes");
 
 const sansAccent = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

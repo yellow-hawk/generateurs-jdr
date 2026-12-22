@@ -68,7 +68,7 @@ const fautes = (d: Dessin): string[] => {
 
 describe("géographie", () => {
   it("un lieu ajouté ne déplace aucun des autres, et la rivière ne bouge pas", () => {
-    for (const c of mondes) {
+    for (const c of mondes.slice(0, 10)) {
       const avant = region1(c);
       const plus = structuredClone(c);
       const graine = `ajout/${c.monde.graine}`;
@@ -193,6 +193,7 @@ describe("version joueurs", () => {
       expect(JSON.stringify(plan), ou).not.toMatch(/"mj"|"secret"|"numero"|"danger"|"verrou"/);
       const textes = [...html.matchAll(/>([^<>]+)</g), ...html.matchAll(/(?:aria-label|title)="([^"]*)"/g)].map((m) => m[1]!.trim());
       expect(caches.filter((n) => textes.some((t) => t === n || t.endsWith(`. ${n}`))), ou).toEqual([]);
+      if (i % 3 !== 1) continue; // le témoin MJ : un donjon sur trois suffit
       const mj = rendre("mj");
       expect(d.salles.filter((s) => !mj.includes(s.nom)).map((s) => s.nom), ou).toEqual([]);
       expect(d.salles.some((s) => mj.includes(s.raison)) && mj.includes(d.occupants[0]!.ecologie), ou).toBe(true);

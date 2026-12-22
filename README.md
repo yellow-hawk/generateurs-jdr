@@ -10,7 +10,7 @@ npm run dev        # développement, http://localhost:5173
 
 ## Tester
 ```
-npm test           # Vitest : générateur à graine, export/import du monde, cases vides
+npm test           # Vitest : générateurs, 500 donjons, cartes, secrets des joueurs, sauvegarde (quelques minutes)
 ```
 
 ## Construire
@@ -21,7 +21,7 @@ npm run preview    # sert dist/ sur http://localhost:4173
 `dist/` se publie tel quel sur GitHub Pages (chemins relatifs).
 
 ## Raccourcis
-1 Sommaire, 2 Cartes, 3 page ouverte, 4 Nouvelle page, 5 Améliorations (version MJ), / phrase, V joueurs ou MJ, Échap fermer. P, L, R : remplir la première case vide (PNJ, lieu, rencontre) de la page affichée ; sur un lieu ou une faction sans case, P crée quand même un PNJ. Ctrl+Z : annuler la dernière création ou le dernier tirage.
+1 Sommaire, 2 Cartes, 3 page ouverte, 4 Nouvelle page, 5 Améliorations (version MJ), / phrase, V joueurs ou MJ, Échap fermer. P, L, R : remplir la première case vide (PNJ, lieu, rencontre) de la page affichée ; sans case, la page est créée quand même et reliée à celle-ci. M : la carte en plein écran, version joueurs, sans aucun bouton ; M ou Échap pour sortir. Sur un donjon, flèches gauche et droite : salle précédente, salle suivante. Sur une carte, molette et glisser. Ctrl+Z : annuler le dernier geste (création, nouveau tirage, salle explorée).
 
 ## Organisation
 - `src/core` : modèle du monde (types, graine, stockage Dexie, monde d'exemple).
@@ -30,17 +30,26 @@ npm run preview    # sert dist/ sur http://localhost:4173
 - `src/gen/pnj` : tables conditionnelles. `generer.ts` décide, `rediger.ts` écrit la page sans hasard, `actions.ts` touche la base. Contraintes impossibles : `ContrainteImpossible` (code et alternatives prêtes à l'emploi, `erreurs.ts`).
 - `src/gen/stats` : profils de PNJ du SRD 5.2.1, au format 2024. `ancien.ts` met à jour les carnets d'avant.
 - `src/gen/francais.ts` : accords, élisions, articles.
-- À venir : donjons, rencontres, trésors et cartes (D3), `src/phrase` (D4), portraits à partir de `donnees.apparence` (D5).
+- `src/gen/donjon` : `generer.ts` choisit les salles et leurs liens, puis l'histoire et les occupants, puis `plan.ts` pose tout sur une grille ; `salles.ts` et `histoire.ts` sont les tables ; `rediger.ts` écrit la page.
+- `src/gen/rencontre` : bestiaire du SRD 5.2.1, budget de PX, peuplements (qui vit avec qui, où, comment), scènes, pièges.
+- `src/gen/tresor`, `src/gen/lieu` : trésors avec leur provenance, lieux créés depuis une page.
+- `src/gen/carte` : la géographie, calculée depuis la graine du monde et les pages du carnet, et ce que la guilde imprime de faux.
+- `src/gen/actions.ts` : seul endroit où ces générateurs touchent la base (créer, « Autre », explorer, visiter).
+- `src/ui/cartes` : dessin des trois cartes. Des fonctions pures rendent une liste de traits et la place de chaque étiquette ; `toile.ts` place les étiquettes sans chevauchement, `CarteSvg.tsx` affiche.
+- À venir : `src/phrase` (D4), portraits à partir de `donnees.apparence` (D5).
 
 Sauvegarde : boutons « Sauvegarder le carnet » et « Ouvrir une sauvegarde » sur le sommaire (fichier JSON).
 
 ## Règles à garder
 - Secrets : marquer `mjSeul` (page, morceau de texte, fait, lien, case vide). `src/core/vue.ts` les retire avant l'affichage ; ne jamais cacher un secret en CSS. Un nouveau champ de `donnees` reste invisible aux joueurs tant qu'il n'est pas ajouté à `filtrerDonnees`.
 - Textes des générateurs : `{masculin|féminin}` pour le PNJ, `<masculin|féminin>` pour la page d'en face, `{X}`, `{de X}`, `{à X}` pour citer une page. Un secret n'existe que comme suite d'un passé (`passes.ts`).
+- Un donjon garde tout dans `donnees.donjon`, réservé au MJ. Les joueurs reçoivent `donnees.plan` : les salles marquées explorées, sans numéro, danger, piège ni passage secret. Tant qu'aucune salle n'est explorée, sa page entière leur est cachée.
+- Un lieu ajouté ne doit déplacer aucun autre sur la carte : `regionDe` pose les pages dans l'ordre du carnet, chacune avec sa propre graine.
+- Tout texte sur une carte passe par `Etiqueteur`, sinon le test de chevauchement ne le voit pas.
 - Un donjon n'est jamais cité devant les joueurs dans une page générée : dire qui y travaille, c'est dire qu'il est occupé.
 - Graines : un chemin stable (parent, type, case ou rang), jamais d'identifiant aléatoire ni de date.
 
 ## Règles 5e et licence
-Les profils de PNJ et les traits des peuples viennent du SRD 5.2.1 (règles 2024), traduits et convertis en mètres. Détail et sources dans [CREDITS.md](CREDITS.md).
+Les profils de PNJ, les traits des peuples, les créatures, les objets magiques, la mécanique des pièges et le budget de PX viennent du SRD 5.2.1 (règles 2024), traduits et convertis en mètres. Détail et sources dans [CREDITS.md](CREDITS.md).
 
 This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

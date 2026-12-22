@@ -15,6 +15,8 @@ export interface Peuplement {
   /** Nom court pour les étiquettes et les réglages (« kobolds »). */
   court: string;
   membres: string[];
+  /** Terrains, s'ils ne sont pas ceux de sa première créature. */
+  terrains?: Terrain[];
   chefs: string[];
   conduite: Conduite;
   /** Types de donjon où ils s'installent, avec la raison. */
@@ -147,7 +149,7 @@ const P: Peuplement[] = [
     boire: "boivent à l'eau de la grotte", manger: "chassent dehors, à la tombée du jour", dormir: "dorment ensemble, les petits au milieu",
   },
   {
-    id: "ours", nom: "des ours-hiboux", les: "les ours-hiboux", genre: "m", court: "ours-hiboux", conduite: "predateur", membres: ["ours-noir", "ours-brun", "hibours"], chefs: ["hibours"], niveaux: [1, 6],
+    id: "ours", nom: "des ours-hiboux", les: "les ours-hiboux", genre: "m", court: "ours-hiboux", conduite: "predateur", membres: ["hibours", "ours-noir", "ours-brun"], chefs: ["hibours"], niveaux: [1, 6],
     lieux: { grotte: "la femelle y revient chaque année pour nicher" },
     piste: ["un ululement beaucoup trop grave pour un oiseau", "des troncs sont écorcés plus haut qu'un cavalier"],
     signes: ["Des plumes brunes, longues comme la main, jonchent le sol.", "Des griffures montent plus haut qu'un homme.", "Des coquilles d'œufs tachetées craquent sous le pied."],
@@ -182,12 +184,12 @@ const P: Peuplement[] = [
     boire: "lèchent l'eau des parois", manger: "attendent que la proie passe dessous", dormir: "dorment accrochées à la roche",
   },
   {
-    id: "marais", nom: "des bêtes des marais", les: "les bêtes", genre: "f", court: "bêtes des marais", conduite: "predateur", dehors: true, membres: ["crapaud", "crocodile", "strige", "nuee-insectes"], chefs: ["otyugh", "hydre", "guenaude"],
+    id: "marais", nom: "des bêtes des marais", les: "les bêtes", genre: "f", court: "bêtes des marais", conduite: "predateur", dehors: true, terrains: ["marais"], membres: ["crapaud", "crocodile", "strige", "nuee-insectes"], chefs: ["otyugh", "hydre", "guenaude"],
     lieux: {}, piste: ["des bulles montent en ligne, vers vous", "les grenouilles se taisent toutes en même temps"],
     signes: ["Des bulles montent en ligne, vers vous.", "Les grenouilles se taisent toutes en même temps."], boire: "vivent dans l'eau", manger: "prennent ce qui vient boire", dormir: "dorment enfouies dans la vase",
   },
   {
-    id: "noyes", nom: "des morts des marais", les: "les noyés", genre: "m", court: "morts des marais", conduite: "mort-malin", dehors: true, membres: ["feu-follet", "zombie", "goule"], chefs: ["guenaude", "zombie-ogre"], niveaux: [2, 7],
+    id: "noyes", nom: "des morts des marais", les: "les noyés", genre: "m", court: "morts des marais", conduite: "mort-malin", dehors: true, terrains: ["marais"], membres: ["feu-follet", "zombie", "goule"], chefs: ["guenaude", "zombie-ogre"], niveaux: [2, 7],
     lieux: {}, piste: ["une lueur bleue avance à votre pas, à gauche du chemin", "une main sort de la tourbe, la paume vers le haut"],
     signes: ["Une lueur bleue avance à votre pas, à gauche du chemin.", "Une main sort de la tourbe, la paume vers le haut."], tient: "ils sont morts ici et y restent",
   },
@@ -227,8 +229,8 @@ export const PEUPLEMENT: Record<string, Peuplement> = Object.fromEntries(P.map((
 
 export const vivant = (p: Peuplement): boolean => p.boire !== undefined;
 
-/** Terrains où ses membres vivent. */
-export const terrainsDe = (p: Peuplement): Set<Terrain> => new Set(p.membres.flatMap((id) => CREATURE[id]!.terrains));
+/** Terrains où on le croise : ceux de sa première créature, qui lui donne son nom. Des loups seuls ne sont pas des vampiriens. */
+export const terrainsDe = (p: Peuplement): Set<Terrain> => new Set(p.terrains ?? CREATURE[p.membres[0]!]!.terrains);
 
 /** Ce peuplement peut-il inquiéter ce groupe ? Faux si même au complet il reste loin du budget élevé. */
 export function convient(p: Peuplement, niveau: number, personnages: number, passage = 3, seuil = 0.6): boolean {
