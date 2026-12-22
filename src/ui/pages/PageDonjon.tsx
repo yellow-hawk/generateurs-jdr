@@ -1,7 +1,7 @@
 // Page d'un donjon : le plan à gauche, la salle courante à droite, puis l'histoire et les renvois plus bas.
 // En partie, une seule salle compte : elle est entourée sur le plan, et tout ce qu'il faut est en haut de la page de droite.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Donjon, Salle } from "../../core/donjon";
+import type { Donjon, PlanVu, Salle } from "../../core/donjon";
 import { planVu } from "../../core/donjon";
 import type { Entite } from "../../core/types";
 import { occupantsDe } from "../../gen/donjon/rediger";
@@ -11,6 +11,7 @@ import { useGeneres } from "../atelier";
 import { CarteSvg } from "../cartes/CarteSvg";
 import { dessinerPlan } from "../cartes/plan";
 import { Carnet } from "../composants/Carnet";
+import { Garde } from "../composants/Garde";
 import { Creatures } from "../composants/FicheCreature";
 import { TexteRiche } from "../composants/Liens";
 import { useCarnet } from "../contexte";
@@ -50,7 +51,6 @@ export function PageDonjon({ entite, renvois, fil }: { entite: Entite; renvois: 
     return () => document.removeEventListener("keydown", surTouche);
   });
   const bas = useEcranBas();
-  const dessin = useMemo(() => dessinerPlan(entite.graine, plan, vue === "mj", { courante, h: bas ? 470 : 600 }), [entite.graine, plan, vue, courante, bas]);
   const s = d?.salles.find((x) => x.id === courante);
   const vueJoueurs = plan.salles.find((x) => x.id === courante);
 
@@ -72,7 +72,9 @@ export function PageDonjon({ entite, renvois, fil }: { entite: Entite; renvois: 
         </div>
       )}
       <div className="carte-zone">
-        <CarteSvg dessin={dessin} titre={`Plan : ${entite.nom}`} onSalle={choisir} cle={entite.id} />
+        <Garde cle={plan} vue={vue} quoi="carte">
+          <PlanCourant graine={entite.graine} plan={plan} mj={vue === "mj"} courante={courante} h={bas ? 470 : 600} titre={`Plan : ${entite.nom}`} onSalle={choisir} cle={entite.id} />
+        </Garde>
       </div>
       <p className="astuce serre">
         Clic sur une salle, ou <kbd>←</kbd> <kbd>→</kbd>. Molette : zoom.{" "}
@@ -125,6 +127,11 @@ export function PageDonjon({ entite, renvois, fil }: { entite: Entite; renvois: 
     </>
   );
   return <Carnet gauche={gauche} droite={droite} folios={[entite.folio, entite.folio + 1]} titres={[entite.nom, "Salle courante"]} />;
+}
+
+function PlanCourant({ graine, plan, mj, courante, h, ...reste }: { graine: string; plan: PlanVu; mj: boolean; courante: string; h: number; titre: string; onSalle: (id: string) => void; cle: string }) {
+  const dessin = useMemo(() => dessinerPlan(graine, plan, mj, { courante, h }), [graine, plan, mj, courante, h]);
+  return <CarteSvg dessin={dessin} {...reste} />;
 }
 
 function Danger({ n }: { n: number }) {

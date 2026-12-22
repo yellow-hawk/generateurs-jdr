@@ -56,11 +56,14 @@ export interface OptionsPlan {
   h?: number;
 }
 
-export function dessinerPlan(graine: string, plan: PlanVu, mj: boolean, o: OptionsPlan = {}): Dessin {
+export function dessinerPlan(graine: string, brut: PlanVu, mj: boolean, o: OptionsPlan = {}): Dessin {
+  // Un couloir sans case (carnet abîmé) ne se dessine pas, et n'empêche pas le reste.
+  const plan: PlanVu = { ...brut, passages: brut.passages.filter((p) => p.cases.length > 0) };
   const H = o.h ?? 720;
   const main = (nom: string) => new Main(`${graine}/plan/${nom}`);
   const creuse = plan.type === "grotte" || plan.type === "mine";
-  const haut = o.titre ? 62 : 26;
+  // Une flèche d'accès au nord a besoin de place sous le titre.
+  const haut = (o.titre ? 62 : 26) + (plan.acces.some((a) => a.cote === "n") ? 40 : 0);
   // Le plan remplit la page, sans qu'une seule salle devienne énorme.
   const c = Math.min((W - (mj ? 150 : 70)) / Math.max(plan.largeur, 6), (H - haut - 76) / Math.max(plan.hauteur, 6), 30);
   const ox = (W - plan.largeur * c) / 2;

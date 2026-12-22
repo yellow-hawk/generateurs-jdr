@@ -58,6 +58,8 @@ export function couper(t: string, max: number): string[] {
 
 export interface DemandeEtiquette {
   lignes: string[];
+  /** Mention sous le nom, dans le même bloc : elle ne peut pas passer pour celle du voisin. */
+  sous?: string[];
   t: number;
   police: Police;
   c?: Encre;
@@ -78,6 +80,8 @@ export interface DemandeEtiquette {
   max?: number;
   marge?: number;
 }
+
+const tSous = (d: DemandeEtiquette, k: number) => Math.min(d.t, 14 * k);
 
 /** Place les étiquettes une à une, sans jamais recouvrir une autre étiquette, un symbole ni une route. */
 export class Etiqueteur {
@@ -136,10 +140,19 @@ export class Etiqueteur {
     return this.posees[this.posees.length - 1];
   }
 
+  /** Numéro de renvoi contre un signe. S'il n'y a aucune place, il se pose dessus : mieux vaut un signe couvert qu'un lieu sans nom. */
+  numero(n: number, p: Point, r: number, police: Police): void {
+    const d = { lignes: [String(n)], t: 15, police, gras: true, p, r };
+    if (this.placer({ ...d, max: 16 })) return;
+    const t = d.t * this.k;
+    const w = largeur(String(n), t, police, true);
+    const libre = ([[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 1.6, r * 1.6], [-r * 1.6, r * 1.6], [r * 1.6, -r * 1.6], [-r * 1.6, -r * 1.6]] as Point[]).map(([x, y]) => boite(p[0] + x - w / 2, p[1] + y - t * 0.6, w, t * 1.18)).find((b) => this.posees.every((e) => !touche(b, e)));
+    this.ecrire({ ...d, t }, libre ?? boite(p[0] - w / 2, p[1] - t * 0.6, w, t * 1.18));
+  }
+
   private chercher(d: DemandeEtiquette): (Boite & { trait?: string }) | undefined {
-    const w = Math.max(...d.lignes.map((l) => largeur(l, d.t, d.police, d.gras, d.esp)));
-    const lh = d.t * 1.18;
-    const h = lh * d.lignes.length;
+    const w = Math.max(...d.lignes.map((l) => largeur(l, d.t, d.police, d.gras, d.esp)), ...(d.sous ?? []).map((l) => largeur(l, tSous(d, this.k), d.police)));
+    const h = d.t * 1.18 * d.lignes.length + tSous(d, this.k) * 1.18 * (d.sous?.length ?? 0);
     const cadre = d.dans ?? this.cadre;
     const [px, py] = d.p;
     const r = d.r + 3;
@@ -181,7 +194,8 @@ export class Etiqueteur {
   }
 
   private ecrire(d: DemandeEtiquette, b: Boite): void {
-    this.poser(b, d.lignes.join(" "));
+    this.poser(b, [...d.lignes, ...(d.sous ?? [])].join(" "));
+    if (d.sous) this.els.push({ k: "texte", x: (b.x0 + b.x1) / 2, y: b.y0 + d.t * 1.18 * d.lignes.length + tSous(d, this.k) * 0.92, lignes: d.sous, t: tSous(d, this.k), police: d.police, anc: "middle" });
     this.els.push({ k: "texte", x: (b.x0 + b.x1) / 2, y: b.y0 + d.t * 0.92, lignes: d.lignes, t: d.t, police: d.police, anc: "middle", ...(d.c ? { c: d.c } : {}), ...(d.gras ? { gras: true } : {}), ...(d.barre ? { barre: true } : {}), ...(d.esp ? { esp: d.esp } : {}) });
   }
 
@@ -190,6 +204,50 @@ export class Etiqueteur {
     this.posees.push({ ...b, texte });
     this.ranger(b);
   }
+}
+
+export interface ANommer {
+  id: string;
+  nom: string;
+  p: Point;
+  r: number;
+  /** Corps du texte quand la place ne manque pas. */
+  t: number;
+  gras?: boolean;
+  sous?: string[];
+}
+/**
+ * Nomme tous les lieux d'une carte. On essaie plusieurs ordres, puis des lettres plus petites (jamais sous `mini`).
+ * Ce qui ne tient vraiment pas reçoit un numéro près de son signe, et son nom va dans la légende rendue ici : aucun lieu ne reste muet.
+ */
+export function nommerTous(neuf: () => Etiqueteur, vrai: Etiqueteur, lieux: ANommer[], o: { police: Police; mini: number; trait: Encre; max: number }): { n: number; nom: string; sous?: string[] }[] {
+  const poser = (e: Etiqueteur, l: ANommer[], petit: boolean): { cout: number; muets: ANommer[] } => {
+    let cout = 0;
+    const muets: ANommer[] = [];
+    for (const x of l) {
+      const d = { t: petit ? o.mini : x.t, police: o.police, ...(x.gras ? { gras: true } : {}), p: x.p, r: x.r, trait: o.trait, max: o.max, ...(x.sous ? { sous: x.sous } : {}) };
+      const b = e.auPlusPres(d, [22, 15, 10].map((n) => couper(x.nom, n)));
+      if (b) cout += Math.hypot(Math.max(b.x0 - x.p[0], 0, x.p[0] - b.x1), Math.max(b.y0 - x.p[1], 0, x.p[1] - b.y1));
+      else cout += 1000, muets.push(x);
+    }
+    return { cout, muets };
+  };
+  const cles = [() => 0, (x: ANommer) => x.p[1], (x: ANommer) => -x.p[1], (x: ANommer) => x.p[0], (x: ANommer) => -x.p[0], (x: ANommer) => -x.nom.length - (x.sous ? 40 : 0)];
+  let choix: { l: ANommer[]; petit: boolean; cout: number } | undefined;
+  for (const petit of [false, true]) {
+    for (const c of cles) {
+      const l = [...lieux].sort((a, b) => c(a) - c(b));
+      const { cout } = poser(neuf(), l, petit);
+      if (!choix || cout < choix.cout - 1) choix = { l, petit, cout };
+    }
+    if (choix!.cout < 1000) break;
+  }
+  const { muets } = poser(vrai, choix!.l, choix!.petit);
+  return muets.sort((a, b) => a.p[1] - b.p[1]).map((x, i) => {
+    const n = i + 1;
+    vrai.numero(n, x.p, x.r, o.police);
+    return { n, nom: x.nom, ...(x.sous ? { sous: x.sous } : {}) };
+  });
 }
 
 /** Boîtes d'un tracé, pour que les étiquettes l'évitent. */

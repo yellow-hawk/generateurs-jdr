@@ -10,7 +10,9 @@ export type Route =
   | { ecran: "cartes"; id?: string }
   | { ecran: "page"; id: string }
   | { ecran: "nouvelle" }
-  | { ecran: "ameliorations" };
+  | { ecran: "ameliorations" }
+  /** Adresse neutre d'une page ou d'une carte réservée au MJ : elle ne dit ni son nom, ni son type. */
+  | { ecran: "repere"; cle: string };
 
 /** Les données sont déjà filtrées pour la vue : les pages peuvent tout afficher. */
 export interface EtatCarnet {
@@ -55,6 +57,8 @@ export function routeVersHash(r: Route): string {
       return `#/page/${encodeURIComponent(r.id)}`;
     case "cartes":
       return r.id ? `#/cartes/${encodeURIComponent(r.id)}` : "#/cartes";
+    case "repere":
+      return `#/r/${r.cle}`;
     default:
       return `#/${r.ecran}`;
   }
@@ -74,8 +78,16 @@ export function hashVersRoute(h: string): Route {
   const idDecode = id ? decoder(id) : undefined;
   if (ecran === "page" && idDecode) return { ecran: "page", id: idDecode };
   if (ecran === "cartes") return { ecran: "cartes", id: idDecode };
+  if (ecran === "r" && idDecode) return { ecran: "repere", cle: idDecode };
   if (ecran === "nouvelle" || ecran === "ameliorations") return { ecran };
   return { ecran: "sommaire" };
+}
+
+/** Repère neutre d'une route : le même à chaque visite, sans rien laisser lire dans l'historique du navigateur. */
+export function repereDe(r: Route, graine: string): string {
+  let h = 5381;
+  for (const c of `${graine}|${routeVersHash(r)}`) h = ((h * 33) ^ c.codePointAt(0)!) >>> 0;
+  return h.toString(36);
 }
 
 /** Pigment et libellés de chaque type (passation §1). */

@@ -168,6 +168,7 @@ function verifierDonjon(v: unknown, ou: string): void {
   parmi(d.taille, `${ou}.taille`, TAILLES_DONJON);
   for (const c of ["niveau", "personnages", "largeur", "hauteur"]) entier(d[c], `${ou}.${c}`, 1);
   texte(d.batisseur, `${ou}.batisseur`);
+  if (d.connu !== undefined) parmi(d.connu, `${ou}.connu`, ["ecrit", "vu"]);
   chaque(d.eres, `${ou}.eres`, (e, o) => textes(e, o, ["titre", "texte"]));
   const ids = new Set<unknown>();
   if (!liste(d.salles, `${ou}.salles`).length) refuser(`${ou}.salles`, "aucune salle");

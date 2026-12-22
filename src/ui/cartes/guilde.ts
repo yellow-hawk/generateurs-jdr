@@ -2,7 +2,7 @@
 // Traits réguliers de graveur (pas de plume), et par-dessus, en version MJ, les mensonges entourés à la garance.
 import type { CarteGuilde } from "../../gen/carte/guilde";
 import { lisser, type Pt } from "../../gen/carte/region";
-import { boite, boitesTrace, chemin, couper, dansPolygone, ellipse, Etiqueteur, largeur, Main, tache, tirets, type Boite, type Dessin, type El, type Encre, type Point } from "./toile";
+import { boite, boitesTrace, chemin, couper, dansPolygone, ellipse, Etiqueteur, largeur, nommerTous, Main, tache, tirets, type ANommer, type Boite, type Dessin, type El, type Encre, type Point } from "./toile";
 
 const W = 620;
 const H = 720;
@@ -157,20 +157,19 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
   c.parcelles.forEach((p) => et.placer({ lignes: [p.nom], t: 14, police: "grav", gras: true, p: X(p.c), r: 2, centre: true, max: 30 }));
   // Un nom de lieu sur une parcelle se lirait comme le sien.
   for (const p of c.parcelles) et.reserver(boite(X(p.c)[0] - p.rx * 540, X(p.c)[1] - p.ry * 620, p.rx * 1080, p.ry * 1240));
-  const ordre = [...region.points].sort((p, q) => rang(p.genre) - rang(q.genre));
-  for (const p of ordre) {
-    if (p.zone !== undefined) continue;
+  const nommes: ANommer[] = [...region.points].sort((p, q) => rang(p.genre) - rang(q.genre)).map((p) => {
     const grand = ["ville", "bourg"].includes(p.genre);
-    const nom = grand ? p.nom.toUpperCase() : p.nom;
     const m = c.mentions[p.id];
-    const place = et.placer({ lignes: couper(nom, 22), t: grand ? 17 : 14, police: "grav", gras: true, p: X(p.p), r: 11, max: 70, trait: "encre" }) ?? et.placer({ lignes: couper(nom, 10), t: 14, police: "grav", gras: true, p: X(p.p), r: 11, trait: "encre" });
-    if (m && place) et.placer({ lignes: [m], t: 14, police: "grav", p: [(place.x0 + place.x1) / 2, (place.y0 + place.y1) / 2], r: (place.y1 - place.y0) / 2 - 2, max: 60, marge: 1 });
-  }
-  for (const { z, c: q, ry } of zones) {
-    const p = z.lieu ? region.points.find((l) => l.id === z.lieu) : undefined;
-    if (!p) continue;
-    for (const dy of [-ry * 1.12, ry * 1.12, 0]) if (et.placer({ lignes: [p.nom.toUpperCase()], t: 14, police: "grav", esp: 2, p: [q[0], q[1] + dy], r: 2, centre: true, max: 26 })) break;
-  }
+    if (p.zone !== undefined) return { id: p.id, nom: p.nom.toUpperCase(), p: X(p.p), r: 2, t: 14.2 };
+    return { id: p.id, nom: grand ? p.nom.toUpperCase() : p.nom, p: X(p.p), r: 11, t: grand ? 17 : 14.6, gras: true, ...(m ? { sous: [m] } : {}) };
+  });
+  const depart = { obstacles: [...et.obstacles], posees: [...et.posees], sacres: [...et.sacres] };
+  const reserves = c.parcelles.map((p) => boite(X(p.c)[0] - p.rx * 540, X(p.c)[1] - p.ry * 620, p.rx * 1080, p.ry * 1240));
+  const renvois = nommerTous(() => {
+    const e = new Etiqueteur(et.cadre, [...depart.obstacles, ...depart.posees, ...reserves], main("etiquettes"), gros);
+    e.sacres = depart.sacres;
+    return e;
+  }, et, nommes, { police: "grav", mini: 14.2, trait: "encre", max: region.points.length > 12 ? 58 : 90 });
   for (const k of [0.16, 0.7, 0.45, 0.85]) if (et.placer({ lignes: [region.riviere.nom], t: 14, police: "grav", esp: 1.5, p: axe[Math.floor(axe.length * k)]!, r: 7, max: 22 })) break;
   if (c.sure !== undefined) {
     const t = net(region.routes[c.sure]!.trace.map(X));
@@ -250,7 +249,25 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
   f.push(...mj, ...et.els.filter((e) => "c" in e && e.c === "garance"));
   const m = main("bandes");
   const bandes: El[] = [[0, 14, -38], [558, 2, 40], [0, 676, 38], [560, 688, -36]].map(([x, y, a]) => ({ k: "g", tourne: [a!, x! + 34, y! + 11], dans: [{ k: "lavis", d: m.lavis([[x!, y!], [x! + 34, y! - 1], [x! + 68, y!], [x! + 69, y! + 22], [x! + 34, y! + 23], [x!, y! + 22]], { jit: 1 }), c: "ocre", o: 0.42, f: "url(#lv2)" }] }));
-  return { w: W, h: H, els: [{ k: "g", tourne: [-1.1, 310, 360], dans: f }, ...bandes], etiquettes: et.posees, obstacles };
+  // Les noms qui n'ont pas trouvé de place : un papillon collé sous la carte, sur trois colonnes.
+  const bas: El[] = [];
+  let haut = 0;
+  if (renvois.length) {
+    const t = 14.2 * gros;
+    const cols = 3;
+    const l = renvois.map(({ n, nom, sous }) => couper(`${n}. ${nom}${sous ? ` ${sous.join(" ")}` : ""}`, Math.floor(23 / gros)));
+    const rangs = Math.ceil(l.length / cols);
+    const hauteurs = Array.from({ length: rangs }, (_, i) => Math.max(...l.filter((_, j) => j % rangs === i).map((x) => x.length)) * t * 1.18 + 4);
+    haut = hauteurs.reduce((x, y) => x + y, 0) + 34;
+    bas.push({ k: "ombre", x: 32, y: H + 9, w: 564, h: haut - 12 }, { k: "grain", x: 28, y: H + 4, w: 564, h: haut - 12 }, { k: "ligne", d: `M34 ${H + 10}H586V${H + haut - 14}H34Z`, e: 0.8 });
+    l.forEach((lignes, j) => {
+      const y = H + 12 + hauteurs.slice(0, j % rangs).reduce((x, q) => x + q, 0) + t;
+      const x = 46 + Math.floor(j / rangs) * 181;
+      bas.push({ k: "texte", x, y, lignes, t, police: "grav" });
+      et.posees.push({ ...boite(x, y - t * 0.92, Math.max(...lignes.map((q) => largeur(q, t, "grav"))), lignes.length * t * 1.18), texte: lignes.join(" ") });
+    });
+  }
+  return { w: W, h: H + haut, els: [{ k: "g", tourne: [-1.1, 310, 360], dans: f }, ...bandes, ...bas], etiquettes: et.posees, obstacles };
 }
 
 const rang = (g: string): number => ({ ville: 0, bourg: 1, hameau: 2 })[g] ?? 3;

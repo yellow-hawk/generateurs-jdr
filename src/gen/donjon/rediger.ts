@@ -53,6 +53,13 @@ const DEHORS: Record<TypeDonjon, string> = {
 /** « 1. Vestibule : trois kobolds », pour les étiquettes du plan. */
 export const occupantsDe = (s: Salle): string | undefined => (s.combat ? s.combat.groupes.map((g) => compter(g.id, g.n)).join(", ") : undefined);
 
+/** « Tumulus des Six » est un tombeau : le plan suit le nom que le MJ a écrit. */
+const MOTS_TYPE: [TypeDonjon, RegExp][] = [
+  ["tombeau", /tomb|tumulus|tertre|crypte|caveau|s[ée]pul|mausol|n[ée]cropole/i], ["mine", /\bmine|charbonni|puits|filon|carri[èe]re/i], ["grotte", /grotte|caverne|gouffre|antre|tani[èe]re|aven/i],
+  ["fort", /\bfort|ch[âa]teau|citadelle|donjon|bastion|\btour\b/i], ["temple", /temple|sanctuaire|abbaye|monast|chapelle|[ée]glise/i], ["repaire", /repaire|cave|cachette|planque|cache\b/i],
+];
+const typeSelonNom = (nom: string): TypeDonjon | undefined => MOTS_TYPE.find(([, r]) => r.test(nom))?.[0];
+
 export function ecrireDonjon(d: DemandePage): DonjonEcrit {
   const { contenu, graine, avant } = d;
   const carte = new Carte(contenu);
@@ -63,14 +70,18 @@ export function ecrireDonjon(d: DemandePage): DonjonEcrit {
   // Un nouveau tirage repart des mêmes réglages.
   const contraintes: ContraintesDonjon = ancien
     ? { type: ancien.type, taille: ancien.taille, niveau: ancien.niveau, personnages: ancien.personnages, ...ancien.contraintes }
-    : (d.contraintes ?? {});
+    : { ...(avant ? { type: typeSelonNom(avant.nom) } : {}), ...d.contraintes };
   const donjon = genererDonjon({
     graine, niveau: monde.niveauGroupe, contraintes, tirages: d.tirages ?? ancien?.tirages, explorees: ancien?.explorees,
     // Autour d'un bois, plutôt une grotte ; dans une ville, plutôt un repaire.
     attrait: genre && (["ville", "bourg"].includes(genre) ? { repaire: 3 } : ["foret", "lande"].includes(genre) ? { grotte: 2, tombeau: 2, repaire: 0.3 } : genre === "temple" ? { temple: 3 } : undefined),
   });
+  // « Autre plan » : s1, s2… désignent d'autres salles. Rien de ce que le groupe a vu ne s'y reporte, mais il connaît le lieu.
+  if (ancien && (ancien.tirages.plan ?? 0) !== (donjon.tirages.plan ?? 0)) donjon.explorees = [];
+  const connu = ancien ? (ancien.connu ?? (ancien.explorees.length ? "vu" : undefined)) : avant ? "ecrit" : undefined;
+  if (connu) donjon.connu = connu;
   // Les secrets déjà trouvés le restent si le plan n'a pas changé.
-  if (ancien && ancien.tirages.plan === donjon.tirages.plan) {
+  if (ancien && (ancien.tirages.plan ?? 0) === (donjon.tirages.plan ?? 0)) {
     for (const p of donjon.passages) if (p.secret && ancien.passages.find((x) => x.id === p.id)?.secret?.trouve) p.secret.trouve = true;
     for (const x of donjon.acces) if (x.secret && ancien.acces.find((y) => y.id === x.id)?.secret?.trouve) x.secret.trouve = true;
   }

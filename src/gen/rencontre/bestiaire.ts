@@ -27,7 +27,7 @@ export type Taille = "TP" | "P" | "M" | "G" | "TG";
 /** Où on croise la créature quand rien ne l'a amenée là. */
 export type Terrain = "route" | "foret" | "lande" | "montagne" | "marais" | "bourg" | "souterrain" | "ruine";
 /** Façon d'agir : elle commande le but, l'attitude et l'issue sans combat (scenes.ts). */
-export type Conduite = "bande" | "culte" | "tribu" | "geant" | "mort-lent" | "mort-malin" | "affame" | "predateur" | "vermine" | "garde" | "gelee" | "fielon" | "dragon" | "embusque" | "guet";
+export type Conduite = "bande" | "culte" | "tribu" | "geant" | "mort-lent" | "mort-malin" | "affame" | "predateur" | "vermine" | "garde" | "gelee" | "fielon" | "dragon" | "embusque" | "guet" | "veilleur";
 
 export interface Creature {
   id: string;
@@ -97,6 +97,10 @@ export const NOMS: Record<string, string> = {
   Phantasms: "Images trompeuses", "Rotting Touch": "Toucher putride", "Coven Magic": "Magie du cercle", Mimicry: "Imitation", Invisibility: "Invisibilité", "Fetid Cloud": "Nuage fétide", Beard: "Barbe",
   "Infernal Glaive": "Coutille infernale", "Barbed Hide": "Peau barbelée", "Diabolical Restoration": "Retour aux Enfers", "Hurl Flame": "Jet de flammes", "Demonic Restoration": "Retour aux Abysses", Shred: "Déchirure",
   Spores: "Spores", "Stunning Screech": "Cri étourdissant", "Earth Glide": "Glissement dans la terre", "Siege Monster": "Monstre de siège", "Rock Launch": "Jet de pierre", "Death Burst": "Explosion finale", Touch: "Toucher",
+  Evasion: "Esquive totale", "Cunning Action": "Ruse", "Light Crossbow": "Arbalète légère", "Stone Club": "Massue de pierre", Boulder: "Rocher", "Deflect Missile": "Détourner un projectile", "Frost Axe": "Hache de givre",
+  "Great Bow": "Grand arc", "War Cry": "Cri de guerre", "Flame Sword": "Épée de flammes", "Hammer Throw": "Marteau lancé", "Boulder Toss": "Jet de rocher", "Hail of Bark": "Grêle d'écorce", "Animate Trees": "Animer les arbres",
+  Ram: "Coup de bélier", "Snake Hair": "Chevelure de serpents", "Poison Ray": "Rayon empoisonné", "Treasure Sense": "Flair des trésors", Foreleg: "Patte avant", "Poison Burst": "Jet de poison", "Magic of the Spider Queen": "Magie de la Reine araignée",
+  Chain: "Chaîne", "Conjure Infernal Chain": "Chaîne infernale", "Unnerving Gaze": "Regard troublant", "Petrifying Breath": "Souffle pétrifiant", Trample: "Piétinement", Rapier: "Rapière", Pistol: "Pistolet", Riposte: "Riposte",
   "Ignited Illumination": "Embrasement", Proboscis: "Trompe",
 };
 
@@ -143,6 +147,14 @@ ajouter("gladiateur", "gladiator", ["gladiateur", "gladiateurs"], "bourg", "band
 });
 ajouter("fantassin", "warrior-infantry", ["fantassin", "fantassins"], "route bourg", "bande", 10);
 
+ajouter("assassin", "assassin", ["assassin", "assassins"], "bourg route ruine", "bande", 1, {
+  Evasion: "Sauvegarde de Dextérité pour moitié des dégâts : aucun si réussie, la moitié si ratée. Pas s'il est neutralisé.", Multiattack: "Trois attaques, à l'épée courte ou à l'arbalète.",
+  Shortsword: "La cible est empoisonnée jusqu'au début du prochain tour de l'assassin.", "Cunning Action": "Fonce, se désengage ou se cache.",
+});
+ajouter("capitaine-pirate", "pirate-captain", ["capitaine pirate", "capitaines pirates"], "bourg route", "bande", 1, {
+  Multiattack: "Trois attaques, à la rapière ou au pistolet.", Rapier: "Avantage à sa prochaine attaque avant la fin du tour.", Riposte: "Touché au corps à corps, arme en main : +3 à la CA contre cette attaque. Si elle rate, une attaque de rapière en retour.",
+});
+
 ajouter("gobelin-larbin", "goblin-minion", ["gobelin larbin", "gobelins larbins"], "route foret lande montagne souterrain ruine", "tribu", 12);
 const RUSE = "Avec l'avantage au jet d'attaque : 2 (1d4) dégâts de plus.";
 ajouter("gobelin", "goblin-warrior", ["gobelin", "gobelins"], "route foret lande montagne souterrain ruine", "tribu", 10, { Scimitar: RUSE, Shortbow: RUSE });
@@ -170,6 +182,17 @@ ajouter("troll", "troll", ["troll", "trolls"], "foret montagne marais souterrain
 });
 ajouter("ettin", "ettin", ["ettin", "ettins"], "route lande montagne souterrain", "geant", 1, { Multiattack: "Une attaque à la hache et une à la morgenstern.", Battleaxe: `${TERRE} si elle est de taille G ou moins.`, Morningstar: "Désavantage au prochain jet d'attaque de la cible, avant la fin de son prochain tour." });
 ajouter("geant-collines", "hill-giant", ["géant des collines", "géants des collines"], "route lande montagne", "geant", 2, { Multiattack: "Deux attaques, au tronc d'arbre ou au jet d'ordures.", "Tree Club": `${TERRE} si elle est de taille G ou moins.`, "Trash Lob": "La cible est empoisonnée jusqu'à la fin de son prochain tour." });
+ajouter("geant-pierre", "stone-giant", ["géant de pierre", "géants de pierre"], "montagne souterrain lande", "geant", 2, {
+  Multiattack: "Deux attaques, à la massue ou au rocher.", Boulder: `${TERRE} si elle est de taille G ou moins.`,
+  "Deflect Missile": "Touché à distance par une attaque physique : 11 (1d10 + 6) dégâts de moins. À 0, il renvoie le coup : sauvegarde de Dextérité DD 17, une créature à 18 m, 11 (1d10 + 6) dégâts de force si ratée.",
+});
+ajouter("geant-givre", "frost-giant", ["géant du givre", "géants du givre"], "montagne", "geant", 2, {
+  Multiattack: "Deux attaques, à la hache ou à l'arc.", "Great Bow": "La vitesse de la cible baisse de 3 m jusqu'à la fin de son prochain tour.",
+  "War Cry": "Lui ou une créature qui l'entend : 16 (2d10 + 5) PV temporaires et avantage aux attaques jusqu'à son prochain tour.",
+});
+ajouter("geant-feu", "fire-giant", ["géant du feu", "géants du feu"], "montagne souterrain ruine", "geant", 2, {
+  Multiattack: "Deux attaques, à l'épée ou au marteau lancé.", "Hammer Throw": "La cible est repoussée de 4,50 m, et a le désavantage à sa prochaine attaque avant la fin de son prochain tour.",
+});
 ajouter("minotaure", "minotaur-of-baphomet", ["minotaure", "minotaures"], "souterrain ruine", "geant", 1, { Gore: "Après 3 m ou plus en ligne droite, contre une cible de taille G ou moins : 10 (3d6) dégâts perforants de plus, et à terre." });
 
 ajouter("squelette", "skeleton", ["squelette", "squelettes"], "ruine souterrain", "mort-lent", 12);
@@ -234,6 +257,35 @@ ajouter("ours-brun", "brown-bear", ["ours brun", "ours bruns"], "foret montagne 
 ajouter("sanglier", "boar", ["sanglier", "sangliers"], "foret lande", "predateur", 4, { Gore: "Après 6 m ou plus en ligne droite, contre une cible de taille M ou moins : 3 (1d6) dégâts de plus, et à terre." });
 ajouter("sanglier-geant", "giant-boar", ["sanglier géant", "sangliers géants"], "foret lande", "predateur", 2, { Gore: "Après 6 m ou plus en ligne droite, contre une cible de taille G ou moins : 7 (2d6) dégâts de plus, et à terre." });
 ajouter("hibours", "owlbear", ["ours-hibou", "ours-hiboux"], "foret souterrain", "predateur", 2, { Multiattack: "Deux lacérations." });
+ajouter("grand-singe", "giant-ape", ["singe géant", "singes géants"], "foret montagne", "predateur", 2, {
+  Multiattack: "Deux coups de poing.", "Boulder Toss": "Un point à 27 m, sphère de 1,50 m de rayon : sauvegarde de Dextérité DD 17. Échec : 24 (7d6) dégâts contondants, et à terre si la cible est de taille G ou moins. Réussite : la moitié.",
+  Leap: "Saute jusqu'à 9 m pour 3 m de déplacement.",
+});
+ajouter("crocodile-geant", "giant-crocodile", ["crocodile géant", "crocodiles géants"], "marais", "predateur", 3, {
+  Multiattack: "Une morsure et un coup de queue.", Bite: "La cible de taille G ou moins est agrippée (évasion DD 15) et entravée ; la queue ne peut pas la viser tant qu'elle l'est.", Tail: `${TERRE} si elle est de taille G ou moins.`,
+});
+ajouter("sylvanien", "treant", ["arbre éveillé", "arbres éveillés"], "foret", "veilleur", 2, {
+  "Siege Monster": "Dégâts doublés contre les objets et les bâtiments.", Multiattack: "Deux coups.",
+  "Animate Trees": "Anime jusqu'à deux arbres à 18 m : mêmes valeurs que lui, Intelligence et Charisme 1, sans parole ni cette action. Ils lui obéissent 1 jour, à 36 m de lui au plus.",
+});
+ajouter("chimere", "chimera", ["chimère", "chimères", "f"], "montagne lande ruine", "predateur", 1, {
+  Multiattack: "Un coup de bélier, une morsure et une griffe. Le souffle de feu peut remplacer la griffe.", Bite: "18 (4d6 + 4) dégâts si elle avait l'avantage.", Ram: `${TERRE} si elle est de taille M ou moins.`,
+  "Fire Breath": "Sauvegarde de Dextérité DD 15, cône de 4,50 m. Échec : 31 (7d8) dégâts de feu ; réussite : la moitié.",
+});
+ajouter("meduse", "medusa", ["méduse", "méduses", "f"], "ruine souterrain", "mort-malin", 1, {
+  Multiattack: "Deux griffes et la chevelure, ou trois rayons.",
+  "Petrifying Gaze": "Sauvegarde de Constitution DD 13, cône de 9 m (la méduse aussi si elle voit son reflet). Premier échec : entravé, et nouvelle sauvegarde à la fin de son tour. Second échec : pétrifié.",
+});
+ajouter("gorgone", "gorgon", ["taureau de fer", "taureaux de fer"], "lande ruine", "garde", 2, {
+  Gore: "Après 6 m ou plus en ligne droite, contre une cible de taille G ou moins : à terre.", Trample: "Sauvegarde de Dextérité DD 16, une créature à terre à 1,50 m. Échec : 16 (2d10 + 5) dégâts contondants ; réussite : la moitié.",
+  "Petrifying Breath": "Sauvegarde de Constitution DD 15, cône de 9 m. Premier échec : entravé, et nouvelle sauvegarde à la fin de son tour. Second échec : pétrifié.",
+});
+ajouter("xorn", "xorn", ["xorn", "xorns"], "souterrain montagne", "embusque", 2, {
+  "Earth Glide": "Se déplace dans la terre et la roche brutes sans laisser de trace.", "Treasure Sense": "Sait où se trouvent métaux précieux et gemmes, à 18 m.", Multiattack: "Une morsure et trois griffes.", Charge: "Avance de sa vitesse droit sur un ennemi qu'il perçoit.",
+});
+ajouter("drider", "drider", ["drider", "driders"], "souterrain foret", "predateur", 1, {
+  Multiattack: "Trois attaques, à la patte ou au jet de poison.", "Magic of the Spider Queen": "Lance Ténèbres, Lueurs féeriques ou Toile (DD 14).",
+});
 ajouter("crapaud", "giant-toad", ["crapaud géant", "crapauds géants"], "marais souterrain", "predateur", 3, {
   "Standing Leap": "Bondit à 6 m de long et 3 m de haut, sans élan.", Bite: "La cible de taille M ou moins est agrippée (évasion DD 12).",
   Swallow: "Avale une cible agrippée de taille M ou moins : aveuglée, entravée, 10 (3d6) dégâts d'acide à la fin des tours du crapaud. Une seule à la fois ; elle sort si le crapaud meurt.",
@@ -292,6 +344,11 @@ ajouter("dretch", "dretch", ["dretch", "dretchs"], "ruine souterrain", "fielon",
 ajouter("molosse", "hell-hound", ["molosse infernal", "molosses infernaux"], "ruine souterrain", "predateur", 3, { Multiattack: "Deux morsures.", "Fire Breath": "Sauvegarde de Dextérité DD 12, cône de 4,50 m. Échec : 17 (5d6) dégâts de feu ; réussite : la moitié." });
 ajouter("diable-barbu", "bearded-devil", ["diable barbu", "diables barbus"], "ruine souterrain", "fielon", 2, { Multiattack: "Une barbe et une coutille.", Beard: "La cible est empoisonnée jusqu'au prochain tour du diable, et ne regagne pas de PV.", "Infernal Glaive": "Sauvegarde de Constitution DD 12. Échec : plaie infernale, 5 (1d10) PV perdus au début de ses tours, 1 minute, ou jusqu'à un soin ou un test de Médecine DD 12." });
 ajouter("diable-barbele", "barbed-devil", ["diable barbelé", "diables barbelés"], "ruine souterrain", "fielon", 1, { "Barbed Hide": "5 (1d10) dégâts perforants, au début de ses tours, à qui l'agrippe ou est agrippé.", "Diabolical Restoration": "Tué hors des Enfers, il y renaît aussitôt.", Multiattack: "Des griffes et une queue, ou deux jets de flammes.", Claws: "La cible de taille G ou moins est agrippée (évasion DD 13).", "Hurl Flame": "Met le feu aux objets que personne ne porte." });
+ajouter("diable-chaines", "chain-devil", ["diable à chaînes", "diables à chaînes"], "ruine souterrain", "fielon", 1, {
+  "Diabolical Restoration": "Tué hors des Enfers, il renaît aussitôt aux Enfers.", Multiattack: "Deux chaînes, puis une chaîne infernale.", Chain: "La cible de taille G ou moins est agrippée (évasion DD 14) et entravée. Deux chaînes, une cible chacune.",
+  "Conjure Infernal Chain": "Sauvegarde de Dextérité DD 15, une créature visible à 18 m. Échec : 9 (2d4 + 4) dégâts de feu, entravée jusqu'à la fin du prochain tour du diable, et tirée de 9 m vers lui si elle est de taille G ou moins.",
+  "Unnerving Gaze": "Une créature commence son tour à 9 m et le voit : sauvegarde de Sagesse DD 15. Échec : effrayée jusqu'à la fin de son tour. Réussite : immunisée 24 heures.",
+});
 ajouter("vrock", "vrock", ["vrock", "vrocks"], "ruine souterrain", "fielon", 1, {
   "Demonic Restoration": "Tué hors des Abysses, il y renaît aussitôt.", Multiattack: "Deux déchirures.", Spores: "Chaque créature à 6 m : sauvegarde de Constitution DD 15. Échec : empoisonnée, 5 (1d10) dégâts au début de ses tours ; nouvelle sauvegarde à la fin de chacun. Eau bénite : l'effet cesse.",
   "Stunning Screech": "Chaque créature à 6 m, sauf démons : sauvegarde de Constitution DD 15. Échec : 10 (3d6) dégâts de tonnerre, étourdie jusqu'à la fin du prochain tour du vrock.",

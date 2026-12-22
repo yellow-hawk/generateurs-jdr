@@ -22,7 +22,7 @@ export interface Pose {
 
 const N = 160;
 const M = N / 2;
-/** Occupation du plan : 0 libre, 1 salle, 2 couloir. */
+/** Occupation du plan : 0 libre, 1 salle, 2 couloir, 3 réservé devant l'entrée. */
 export class Grille {
   private readonly t = new Uint8Array(N * N);
   private i(x: number, y: number) {
@@ -150,6 +150,8 @@ function essayer(noeuds: Noeud[], alea: Alea, o: OptionsPose, desserrer: number)
     if (!n.parent) {
       const r = { x: -Math.floor(n.w / 2), y: -n.h, w: n.w, h: n.h };
       g.poser(casesRect(r), 1);
+      // Rien devant la porte d'entrée, jusqu'au bord du plan : ni salle, ni couloir, ni passage caché.
+      g.poser(casesRect({ x: r.x + Math.floor(r.w / 2) - 1, y: 0, w: 3, h: M - 4 }), 3);
       rects.set(n.id, r);
       dirs.set(n.id, 0);
       boite = { x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h };

@@ -37,12 +37,12 @@ interface Histoire {
   surEux?: boolean;
 }
 const H: Histoire[] = [
-  { id: "solde", styles: ["soldat", "marchand"], cible: "faction", nom: "Solde disparue", aQui: "La paie d'un mois, au sceau {de X}", pourquoi: "Le convoyeur l'a enterrée quand il s'est vu suivi, et n'est pas revenu", cherche: "{X} offre un dixième à qui la rapporte, et surveille qui dépense trop", lien: ["la paie qu'on lui a volée", "la cherche, et offre un dixième"] },
-  { id: "caisse", styles: ["marchand", "brigand"], cible: "faction", nom: "Caisse noire", aQui: "L'argent que {X} ne déclare à personne", pourquoi: "On le dépose ici tous les trois mois, à quelqu'un qui ne sait pas ce qu'il garde", cherche: "Personne ne portera plainte : se plaindre, ce serait avouer", lien: ["sa caisse noire", "y cache ce qu'elle ne déclare pas"] },
+  { id: "solde", styles: ["soldat", "marchand"], cible: "faction", nom: "Solde disparue", aQui: "La paie d'un mois, au sceau {de X}", pourquoi: "Le convoyeur l'a enterrée quand il s'est vu suivi, et n'est pas revenu", cherche: "{X} {offre|offrent} un dixième à qui la rapporte, et {surveille|surveillent} qui dépense trop", lien: ["la paie qu'on lui a volée", "la cherche, et offre un dixième"] },
+  { id: "caisse", styles: ["marchand", "brigand"], cible: "faction", nom: "Caisse noire", aQui: "L'argent que {X} ne {déclare|déclarent} à personne", pourquoi: "On le dépose ici tous les trois mois, à quelqu'un qui ne sait pas ce qu'il garde", cherche: "Personne ne portera plainte : se plaindre, ce serait avouer", lien: ["sa caisse noire", "y cache ce qui n'est déclaré nulle part"] },
   { id: "heritage", styles: ["noble", "marchand"], cible: "pnj", nom: "Héritage caché", aQui: "La part d'héritage {de X}, que sa famille dit perdue", pourquoi: "Un parent l'a mise ici avant de mourir, et l'a écrit dans une lettre qui n'est jamais arrivée", cherche: "{X} n'en sait rien. Le lui rendre change une amitié", lien: ["lui revient de droit", "son héritage, sans le savoir"] },
   { id: "gage", styles: ["brigand", "marchand", "noble"], cible: "pnj", nom: "Gages impayés", aQui: "Des objets mis en gage, dont une bague {de X}", pourquoi: "Le prêteur a quitté le pays en une nuit, sans tout emporter", cherche: "{X} reconnaît la bague au premier coup d'œil, et veut savoir où est le reste", lien: ["y a laissé une bague en gage", "une bague à elle ou à lui s'y trouve"] },
   { id: "offrandes", styles: ["temple"], cible: "lieu", nom: "Offrandes détournées", aQui: "Les dons faits pour les pauvres {de X}", pourquoi: "Celui qui tenait le tronc en prenait un sur trois, et n'a rien osé dépenser", cherche: "Les anciens {de X} se souviennent de la quête, et du nom de celui qui la faisait", lien: ["l'argent de ses pauvres", "d'où viennent les offrandes"] },
-  { id: "taxe", styles: ["noble", "soldat"], cible: "lieu", nom: "Impôt perdu", aQui: "L'impôt {de X}, une année de mauvaise récolte", pourquoi: "Les collecteurs ont été attaqués, et le seul survivant a tout jeté dans un trou", cherche: "{X} a payé deux fois cette année-là, et l'a encore en travers de la gorge", lien: ["son impôt, payé deux fois", "l'impôt disparu en vient"] },
+  { id: "taxe", styles: ["noble", "soldat"], cible: "lieu", nom: "Impôt perdu", aQui: "L'impôt {de X}, une année de mauvaise récolte", pourquoi: "Les collecteurs ont été attaqués, et le seul survivant a tout jeté dans un trou", cherche: "{X} {a|ont} payé deux fois cette année-là, et personne ne l'a oublié", lien: ["son impôt, payé deux fois", "l'impôt disparu en vient"] },
   { id: "butin-lieu", styles: ["mine", "nain", "temple", "soldat"], cible: "donjon", nom: "Part d'un ancien pillage", aQui: "Des pièces prises {à X}, il y a des années", pourquoi: "Le pilleur en est ressorti seul, et n'a jamais osé vendre", cherche: "Ce qui vit là-bas sait ce qui manque, et reconnaît l'odeur", lien: ["en a été sorti il y a des années", "il en manque une part, retrouvée ailleurs"] },
   { id: "nains", styles: ["nain", "mine"], nom: "Dot naine", aQui: "La dot d'une fille de clan, jamais remise", pourquoi: "Le mariage a été rompu en route, et personne n'a voulu ramener la honte à la maison", cherche: "Un clan garde la liste exacte, objet par objet, depuis quatre-vingts ans" },
   { id: "mage", styles: ["mage"], nom: "Malle d'un mage", aQui: "Les affaires d'un mage parti « pour deux jours »", pourquoi: "Il payait un an de loyer d'avance, puis plus rien", cherche: "Son ancien élève passe chaque automne, et demande si on a trouvé quelque chose" },
@@ -74,8 +74,14 @@ export function tirerTresor(d: DemandeTresor): ChoixTresor {
   const c: ContraintesTresor = d.avant?.contraintes ?? d.contraintes ?? {};
   const tirages = d.tirages ?? d.avant?.tirages ?? {};
   const pour = (nom: string): Alea => creerAlea(d.graine).derive(`${nom}#${tirages[nom] ?? 0}`);
-  const niveau = niveauValide(c.niveau ?? d.avant?.niveau ?? d.contenu.monde.niveauGroupe);
-  const personnages = Math.min(6, Math.max(3, c.personnages ?? 4));
+  const idPage = d.avant?.origine ?? d.cas?.surEntite ?? d.page;
+  const page = idPage ? carte.pages.get(idPage) : undefined;
+  const rencontre = page?.donnees.rencontre;
+  const donjon = page?.donnees.donjon;
+  // Le trésor d'une rencontre ou d'un donjon est à leur niveau, pas à celui du carnet.
+  const autour = rencontre ?? donjon;
+  const niveau = niveauValide(c.niveau ?? d.avant?.niveau ?? autour?.niveau ?? d.contenu.monde.niveauGroupe);
+  const personnages = Math.min(6, Math.max(3, c.personnages ?? d.avant?.personnages ?? autour?.personnages ?? 4));
   const permises = raretesPermises(niveau);
   if (c.rarete !== undefined && !permises.includes(c.rarete as Rarete)) {
     const r = RARETES.includes(c.rarete as Rarete) ? (c.rarete as Rarete) : undefined;
@@ -85,10 +91,6 @@ export function tirerTresor(d: DemandeTresor): ChoixTresor {
       [{ libelle: "un objet peu commun", contraintes: { ...c, rarete: "peu-commun" } }, { libelle: "le même, au niveau 5", contraintes: { ...c, niveau: 5 } }],
     );
   }
-  const idPage = d.avant?.origine ?? d.cas?.surEntite ?? d.page;
-  const page = idPage ? carte.pages.get(idPage) : undefined;
-  const rencontre = page?.donnees.rencontre;
-  const donjon = page?.donnees.donjon;
   // Sur des créatures, la quantité suit leur FP autant que le niveau du groupe.
   const fp = rencontre ? Math.max(...rencontre.groupes.map((g) => CREATURE[g.id]!.fp)) : undefined;
   const rang = fp === undefined ? niveau : Math.max(1, Math.round((niveau + Math.min(niveau, fp)) / 2));
@@ -131,7 +133,9 @@ export function ecrireTresor(d: DemandeTresor): TresorEcrit {
   const h = H.find((y) => y.id === x.histoire)!;
   const vise = (id?: string) => (id ? carte.pages.get(id) : undefined);
   const [cible, origine] = [vise(x.cible), vise(x.origine)];
-  const cite = (t: string) => capitaleLien(t.replace(/\{(?:(de|à) )?X\}/g, (_, prep: "de" | "à" | undefined) => avec(prep ?? "", citer(cible!), (n) => `[[${cible!.id}|${n}]]`)));
+  // « {a|ont} » s'accorde avec la page citée : « Les Écorces ont payé ».
+  const accorder = (t: string) => t.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (_, un: string, des: string) => (cible && citer(cible).article === "les" ? des : un));
+  const cite = (t: string) => capitaleLien(accorder(t).replace(/\{(?:(de|à) )?X\}/g, (_, prep: "de" | "à" | undefined) => avec(prep ?? "", citer(cible!), (n) => `[[${cible!.id}|${n}]]`)));
   const total = x.po + x.magie.reduce((s, id) => s + OBJET[id]!.prix, 0);
   const { id: mondeId } = d.contenu.monde;
   const cle = (sorte: "c" | "l", r: string) => cleDe(mondeId, d.graine, sorte, r);

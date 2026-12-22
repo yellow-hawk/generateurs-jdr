@@ -6,7 +6,7 @@ import { filtrerPourVue, type ContenuMonde, type Vue } from "../../core/vue";
 import { capitale, melanger } from "../commun";
 import { avec, citer } from "../francais";
 import { Carte, HABITES } from "../pnj/lieux";
-import { regionDe, surTrace, type Pt, type Region } from "./region";
+import { parcelleDe, regionDe, type Pt, type Region } from "./region";
 
 export interface Erreur {
   sorte: "route" | "deplace" | "ferme" | "absent" | "gue" | "echelle";
@@ -64,50 +64,38 @@ export function carteGuilde(contenu: ContenuMonde, vue: Vue): CarteGuilde {
   const erreurs: Erreur[] = [];
   const nomDe = (id: string) => carte.pages.get(id)!;
   const elle = /^(la|une)$/.test(guilde ? (citer(guilde).article ?? "la") : "la") ? "elle" : "il";
-  const caches = complete.points.filter((p) => p.reserve && p.zone === undefined && !(p.p[0] > 0.44 && p.p[1] < 0.24));
-  if (caches.length) {
-    const c = alea.choisir(caches);
-    erreurs.push({ sorte: "absent", p: c.p, titre: `Absent exprès : ${c.nom}`, verite: "la guilde sait qu'il est là, et l'a fait retirer de la plaque", motif: "qui l'ignore ne pose pas de questions", dd: "Intelligence (Histoire) DD 14 : une ancienne édition le montrait" });
-  }
+  // Chaque mensonge vise le premier lieu du carnet qui s'y prête, réservé ou non : une page ajoutée ensuite ne change rien à la carte déjà vendue.
   const mentions: Record<string, string> = {};
-  const donjons = publics.filter((p) => nomDe(p.id).type === "donjon");
-  const melange = melanger(alea, donjons);
-  const ferme = melange.find((p) => nomDe(p.id).donnees.donjon);
-  if (ferme) {
+  const donjons = complete.points.filter((p) => nomDe(p.id).type === "donjon" && p.zone === undefined);
+  const ferme = donjons[0];
+  if (ferme && !ferme.reserve) {
     const { article } = citer(nomDe(ferme.id));
-    const e = article === "la" ? "e" : "";
+    const e = article === "la" ? "e" : article === "les" ? "s" : "";
     mentions[ferme.id] = `(fermé${e}, sans intérêt)`;
-    const occ = nomDe(ferme.id).donnees.donjon!.occupants.find((o) => o.role === "principal")!;
-    erreurs.push({ sorte: "ferme", p: ferme.p, titre: `« Fermé${e} » : faux`, verite: `occupé${e} par ${occ.nom}`, motif: `${elle} ne veut personne là-bas avant d'y être passé${elle === "elle" ? "e" : ""}`, dd: "Sagesse (Perspicacité) DD 13 : le vendeur change de sujet" });
+    const occ = nomDe(ferme.id).donnees.donjon?.occupants.find((o) => o.role === "principal");
+    erreurs.push({ sorte: "ferme", p: ferme.p, titre: `« Fermé${e} » : faux`, verite: occ ? `occupé${e} par ${occ.nom}` : "on y a vu de la lumière la semaine dernière", motif: `${elle} ne veut personne là-bas avant d'y être passé${elle === "elle" ? "e" : ""}`, dd: "Sagesse (Perspicacité) DD 13 : le vendeur change de sujet" });
   }
-  const deplace = melange.find((p) => p !== ferme);
   let region = complete;
-  if (deplace) {
-    // Imprimé de l'autre côté du bourg le plus proche, loin des autres noms.
-    const faux = [[0.17, 0.02], [-0.17, 0.03], [0.02, -0.17], [0.03, 0.17], [0.13, -0.13], [-0.13, 0.13]]
-      .map(([x, y]): Pt => [deplace.p[0] + x!, deplace.p[1] + y!])
-      .filter((q) => q[0] > 0.08 && q[0] < 0.9 && q[1] > 0.1 && q[1] < 0.9 && !(q[0] > 0.42 && q[1] < 0.24) && !(q[0] < 0.36 && q[1] > 0.78))
-      .map((q) => ({ q, l: Math.min(surTrace(complete.riviere.trace, q).d * 1.5, ...complete.points.filter((o) => o.id !== deplace.id).map((o) => Math.hypot(o.p[0] - q[0], o.p[1] - q[1]))) }))
-      .sort((x, y) => y.l - x.l)[0];
-    if (faux && faux.l > 0.08) {
-      const [dx, dy] = [deplace.p[0] - faux.q[0], deplace.p[1] - faux.q[1]];
-      const cote = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "à l'est" : "à l'ouest") : dy > 0 ? "au sud" : "au nord";
-      erreurs.push({ sorte: "deplace", p: faux.q, vrai: deplace.p, titre: `${deplace.nom} : mal placé`, verite: `le vrai est ${Math.max(1, Math.round(Math.hypot(dx, dy) * LIEUES * 4))} km plus ${cote}`, motif: "les curieux tournent en rond, et reviennent acheter un guide", dd: "Sagesse (Survie) DD 14 : le relief ne correspond pas" });
-      region = { ...complete, points: complete.points.map((p) => (p === deplace ? { ...p, p: faux.q } : p)), routes: complete.routes.filter((r) => r.vers !== deplace.id && r.de !== deplace.id) };
-    }
+  const deplace = complete.leurre && complete.points.find((p) => p.id === complete.leurre!.id);
+  if (deplace && !deplace.reserve) {
+    const faux = complete.leurre!.p;
+    const [dx, dy] = [deplace.p[0] - faux[0], deplace.p[1] - faux[1]];
+    const cote = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "à l'est" : "à l'ouest") : dy > 0 ? "au sud" : "au nord";
+    erreurs.push({ sorte: "deplace", p: faux, vrai: deplace.p, titre: `${deplace.nom} : mal placé`, verite: `le vrai est ${Math.max(1, Math.round(Math.hypot(dx, dy) * LIEUES * 4))} km plus ${cote}`, motif: "les curieux tournent en rond, et reviennent acheter un guide", dd: "Sagesse (Survie) DD 14 : le relief ne correspond pas" });
+    region = { ...complete, points: complete.points.map((p) => (p === deplace ? { ...p, p: faux } : p)), routes: complete.routes.filter((r) => r.vers !== deplace.id && r.de !== deplace.id) };
   }
-  // La route « sûre » : celle qui traverse le plus de forêt ou de relief, et finit chez la guilde.
   const risque = (r: Region["routes"][number]) => r.trace.filter((p) => complete.zones.some((z) => z.sorte !== "lande" && ((p[0] - z.c[0]) / z.rx) ** 2 + ((p[1] - z.c[1]) / z.ry) ** 2 < 1.2)).length + (r.gue ? 4 : 0);
   const imprimees = region.routes.filter((r) => ids.has(r.de) && (r.vers === "bord" || ids.has(r.vers)));
-  const surs = imprimees.filter((r) => r.trace.length > 4 && r.vers !== "bord").sort((x, y) => risque(y) - risque(x));
-  const sure = surs[0];
+  // La route « sûre » : la première du carnet qui n'est pas la sortie du pays.
+  const sure = imprimees.find((r) => r.trace.length > 4 && r.vers !== "bord");
   if (sure) {
     const m = sure.trace[Math.floor(sure.trace.length * 0.55)]!;
-    const r = risque(sure);
-    erreurs.push({ sorte: "route", p: m, titre: "« Route sûre » : faux", verite: r > 5 ? "elle coupe deux ravins, et on y attaque la nuit" : "elle fait payer trois fois, et rallonge d'une heure", motif: "tous les péages sont sur celle-ci", dd: "Sagesse (Survie) DD 15 : aucune trace de patrouille" });
+    erreurs.push({ sorte: "route", p: m, titre: "« Route sûre » : faux", verite: risque(sure) > 5 ? "elle coupe deux ravins, et on y attaque la nuit" : "elle fait payer trois fois, et rallonge d'une heure", motif: "tous les péages sont sur celle-ci", dd: "Sagesse (Survie) DD 15 : aucune trace de patrouille" });
   }
   const gue = imprimees.find((r) => r.gue && r !== sure);
-  if (gue && erreurs.length < 4) erreurs.push({ sorte: "gue", p: gue.gue!, titre: "Gué non indiqué", verite: "on passe à pied ici, sauf après la pluie", motif: "le bac et le pont sont payants", dd: "Intelligence (Nature) DD 13 : la rivière s'élargit" });
+  if (gue) erreurs.push({ sorte: "gue", p: gue.gue!, titre: "Gué non indiqué", verite: "on passe à pied ici, sauf après la pluie", motif: "le bac et le pont sont payants", dd: "Intelligence (Nature) DD 13 : la rivière s'élargit" });
+  const cache = complete.points.find((p) => p.reserve && p.zone === undefined && !(p.p[0] > 0.44 && p.p[1] < 0.24));
+  if (cache) erreurs.push({ sorte: "absent", p: cache.p, titre: `Absent exprès : ${cache.nom}`, verite: "la guilde sait qu'il est là, et l'a fait retirer de la plaque", motif: "qui l'ignore ne pose pas de questions", dd: "Intelligence (Histoire) DD 14 : une ancienne édition le montrait" });
   if (erreurs.length < 2) erreurs.push({ sorte: "echelle", p: [0.78, 0.93], titre: "Échelle fausse", verite: "tout est un tiers plus loin", motif: "les relais de la guilde semblent tomber juste", dd: "Intelligence (Investigation) DD 12, après une journée de marche" });
   // Deux à quatre, pas plus : une carte qui ment partout ne se vend pas.
   const gardees = erreurs.slice(0, 4);
@@ -115,11 +103,10 @@ export function carteGuilde(contenu: ContenuMonde, vue: Vue): CarteGuilde {
   // ----- parcelles : dans la forêt la plus proche, et une hors de ses droits
   const parcelles: CarteGuilde["parcelles"] = [];
   if (bois) {
-    const f = complete.zones.filter((z) => z.sorte === "foret" || z.sorte === "brulis").slice(0, 2);
+    const f = complete.zones.filter((z) => z.sorte === "foret").slice(0, 2);
     f.forEach((z, i) => {
-      const q: Pt[] = [[z.c[0] + z.rx * 0.35, z.c[1] + z.ry * 0.45], [z.c[0] - z.rx * 0.4, z.c[1] - z.ry * 0.3], [z.c[0], z.c[1] + z.ry * 0.1]];
-      const c = q.find((x) => region.points.every((p) => p.zone !== undefined || Math.hypot(p.p[0] - x[0], p.p[1] - x[1]) > 0.1) && imprimees.every((r) => surTrace(r.trace, x).d > 0.05) && !(x[0] > 0.4 && x[1] < 0.26));
-      if (c) parcelles.push({ c, rx: 0.085, ry: 0.04, nom: `Coupe n° ${i === 0 ? alea.entier(3, 6) : alea.entier(1, 2)}` });
+      const q = parcelleDe(z);
+      if (!(q.c[0] > 0.4 && q.c[1] < 0.26) && !(q.c[0] < 0.34 && q.c[1] > 0.76)) parcelles.push({ ...q, nom: `Coupe n° ${i === 0 ? alea.entier(3, 6) : alea.entier(1, 2)}` });
     });
   }
 

@@ -46,6 +46,8 @@ export interface Region {
   zones: Zone[];
   points: Point[];
   routes: Route[];
+  /** Où la guilde imprime le deuxième donjon du carnet, pour perdre les curieux. Fixé quand il est posé : la carte vendue ne bouge plus. */
+  leurre?: { id: string; p: Pt };
   /** Galeries et passages cachés entre deux lieux, visibles du MJ. */
   galeries: { de: Pt; vers: Pt; texte: string }[];
 }
@@ -55,6 +57,9 @@ const dist = (a: Pt, b: Pt) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
 /** Coins gardés libres : cartouche en haut à droite, légende en bas à gauche, échelle en bas à droite. */
 const COINS = (p: Pt) => (p[0] > 0.46 && p[1] < 0.22) || (p[0] < 0.34 && p[1] > 0.8) || (p[0] > 0.66 && p[1] > 0.9);
 const DEDANS = (p: Pt) => p[0] > 0.13 && p[0] < 0.87 && p[1] > 0.09 && p[1] < 0.92 && !COINS(p);
+
+/** Parcelle que la guilde exploite dans une forêt : sa place ne dépend que de la forêt. */
+export const parcelleDe = (z: Zone): { c: Pt; rx: number; ry: number } => ({ c: [z.c[0] - z.rx * 0.4, z.c[1] - z.ry * 0.3], rx: 0.085, ry: 0.04 });
 
 /** Point de la polyligne le plus proche, avec sa normale. */
 export function surTrace(trace: Pt[], p: Pt): { p: Pt; d: number; n: Pt } {
@@ -163,6 +168,8 @@ export function regionDe(contenu: ContenuMonde): Region {
     return p && p.id !== e.id ? p : e;
   };
 
+  let leurre: Region["leurre"];
+  let donjons = 0;
   // Sortie de la région : une route part du premier bourg vers le bord.
   let premier: Point | undefined;
 
@@ -174,7 +181,8 @@ export function regionDe(contenu: ContenuMonde): Region {
     const genre: GenreLieu = e.type === "donjon" && (lu === "foret" || lu === "lande" || HABITES.includes(lu)) ? "ruine" : lu;
     const texte = texteDe(e).toLowerCase();
     const tags = carte.etiquettes({ ...e, donnees: { ...e.donnees } });
-    const donjon = e.donnees.donjon?.type;
+    // Un lieu connu avant d'avoir son plan garde sa place et son signe.
+    const donjon = e.donnees.donjon?.connu === "ecrit" ? undefined : e.donnees.donjon?.type;
     const base = { id: e.id, graine: e.graine, genre, nom: e.nom.split(",")[0]!, reserve: pageReservee(e), ...(donjon ? { donjon } : {}), ...(e.donnees.visite !== undefined ? { visite: e.donnees.visite } : {}) };
 
     // Un bois ou une lande prend une zone libre ; à défaut, on en ajoute une.
@@ -216,23 +224,36 @@ export function regionDe(contenu: ContenuMonde): Region {
       const vise = eau && enFace ? 0.14 : HABITES.includes(genre) ? 0.3 : 0.2;
       for (const v of voisins.slice(0, 2)) s -= Math.abs(dist(p, v.zone === undefined ? v.p : v.p) - (v.zone === undefined ? vise : 0.16)) * 5;
       if (!points.length) s -= dist(p, [0.3, 0.6]) * 2;
+      for (const z of zones) if (z.sorte === "foret") {
+        const q = parcelleDe(z);
+        if (Math.abs(p[0] - q.c[0]) < q.rx + 0.03 && Math.abs(p[1] - q.c[1]) < q.ry + 0.03) s -= 2.5;
+      }
       return s;
     };
+    // Plus le pays est rempli, plus un nouveau lieu cherche la place vide : son nom doit tenir à côté.
+    const serre = Math.min(1, points.length / 14);
     const p = meilleur(alea, (q) => {
       if (!DEDANS(q)) return 0;
-      const libre = points.reduce((m, o) => Math.min(m, o.zone === undefined ? dist(o.p, q) : dist(o.p, q) + 0.04), 9);
+      const libre = points.reduce((m, o) => Math.min(m, o.zone === undefined ? dist(o.p, q) : dist(o.p, q) + 0.04), leurre ? dist(leurre.p, q) : 9);
       if (libre < 0.12 || surTrace(trace, q).d < 0.028) return 0;
       const presque = routes.reduce((m, r) => Math.min(m, surTrace(r.trace, q).d), 9);
-      return Math.exp(affinite(q)) * (presque < 0.045 ? 0.15 : 1);
+      return Math.exp(affinite(q) * (1 - serre * 0.7) + serre * Math.min(libre, 0.24) * 30) * (presque < 0.045 ? 0.15 : 1);
     });
     const pt: Point = { ...base, p };
     // La route rejoint le lieu habité le plus proche déjà posé.
     const hab = points.filter((o) => o.zone === undefined && !o.reserve && HABITES.includes(o.genre));
     const lies = hab.filter((o) => voisins.includes(o));
-    const but = [...(lies.length ? lies : hab)].sort((a, b) => dist(a.p, p) - dist(b.p, p))[0];
+    const parDistance = (l: Point[]) => [...l].sort((a, b) => dist(a.p, p) - dist(b.p, p))[0];
+    // Le bourg lié par le carnet, sauf si un autre est nettement plus près : le chemin passe alors par lui.
+    const [lie, proche] = [parDistance(lies), parDistance(hab)];
+    const but = lie && (!proche || dist(lie.p, p) < dist(proche.p, p) * 1.35) ? lie : proche;
     if (but) routes.push(tracer(alea, but, pt, trace, !HABITES.includes(genre), points));
     points.push(pt);
     parId.set(e.id, pt);
+    if (e.type === "donjon" && ++donjons === 2) {
+      const l = fausseplace(pt, points, trace);
+      if (l) leurre = { id: e.id, p: l };
+    }
     if (!premier && HABITES.includes(genre) && !pt.reserve) {
       premier = pt;
       const bord: Pt = p[0] < 0.5 ? [-0.03, Math.max(0.1, p[1] - alea.entre(0.12, 0.3))] : [1.03, Math.max(0.3, p[1] - alea.entre(0.1, 0.25))];
@@ -252,7 +273,17 @@ export function regionDe(contenu: ContenuMonde): Region {
     .map((l) => ({ de: situer(l.de), vers: situer(l.vers), texte: l.libelle }))
     .filter((g): g is Region["galeries"][number] => !!g.de && !!g.vers && g.de !== g.vers);
 
-  return { riviere: { trace, nom: riviere }, zones, points, routes, galeries };
+  return { riviere: { trace, nom: riviere }, zones, points, routes, galeries, ...(leurre ? { leurre } : {}) };
+}
+
+/** De l'autre côté du bourg le plus proche, loin de ce qui est déjà posé. */
+function fausseplace(vrai: Point, points: Point[], riviere: Pt[]): Pt | undefined {
+  const l = [[0.17, 0.02], [-0.17, 0.03], [0.02, -0.17], [0.03, 0.17], [0.13, -0.13], [-0.13, 0.13]]
+    .map(([x, y]): Pt => [vrai.p[0] + x!, vrai.p[1] + y!])
+    .filter((q) => DEDANS(q))
+    .map((q) => ({ q, l: Math.min(surTrace(riviere, q).d * 1.5, ...points.filter((o) => o !== vrai).map((o) => dist(o.p, q))) }))
+    .sort((x, y) => y.l - x.l)[0];
+  return l && l.l > 0.08 ? l.q : undefined;
 }
 
 /** Meilleur de cent essais ; le même tirage donne le même point. */

@@ -137,7 +137,7 @@ describe("version joueurs", () => {
         if (k.dessiner) expect(garance(k.dessiner().els), `${c.monde.graine} ${k.titre}`).toBe(false);
         const html = page(c, "joueurs", { ecran: "cartes", id: k.id }, <PageCartes id={k.id} />);
         expect(secrets.filter((s) => html.includes(s)), `${c.monde.graine} ${k.titre}`).toEqual([]);
-        if (k.dessiner) expect(secrets.filter((s) => renderToStaticMarkup(<PleinEcran dessin={k.dessiner!()} titre={k.titre} fermer={rien} />).includes(s))).toEqual([]);
+        if (k.dessiner) expect(secrets.filter((s) => renderToStaticMarkup(<PleinEcran dessiner={k.dessiner!} titre={k.titre} fermer={rien} />).includes(s))).toEqual([]);
       }
       // Le témoin : ces mêmes secrets sont bien là pour le MJ.
       const mj = cartes(c, "mj").map((k) => page(c, "mj", { ecran: "cartes", id: k.id }, <PageCartes id={k.id} />)).join();
@@ -164,7 +164,7 @@ describe("version joueurs", () => {
       const rendre = (vue: Vue) => {
         const v = filtrerPourVue(c, vue).entites.find((x) => x.id === "d");
         const k = cartes(c, vue).find((x) => x.donjon === "d");
-        return [v ? page(c, vue, { ecran: "page", id: "d" }, <PageEntite entite={v} />) : "", k ? page(c, vue, { ecran: "cartes", id: k.id }, <PageCartes id={k.id} />) : "", k?.dessiner ? renderToStaticMarkup(<PleinEcran dessin={k.dessiner()} titre={k.titre} fermer={rien} />) : ""].join("\n").replaceAll("&#x27;", "'");
+        return [v ? page(c, vue, { ecran: "page", id: "d" }, <PageEntite entite={v} />) : "", k ? page(c, vue, { ecran: "cartes", id: k.id }, <PageCartes id={k.id} />) : "", k?.dessiner ? renderToStaticMarkup(<PleinEcran dessiner={k.dessiner} titre={k.titre} fermer={rien} />) : ""].join("\n").replaceAll("&#x27;", "'");
       };
       const html = rendre("joueurs");
       if (!vues.length) {

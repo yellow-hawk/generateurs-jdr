@@ -67,6 +67,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
         )}
         <span className="sep">/</span>
         <span>{entite.nom}</span>
+        {d.donjon?.connu && d.donjon.explorees.length === 0 && !pageReservee(entite) && <span className="etat mj">Les joueurs connaissent le lieu, pas le plan</span>}
         {pageReservee(entite) && <span className="etat mj">{d.donjon && !entite.mjSeul ? "Caché aux joueurs jusqu'à la première salle explorée" : "Page réservée au MJ"}</span>}
       </Fil>
   );

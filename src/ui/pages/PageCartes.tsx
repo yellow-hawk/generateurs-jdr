@@ -1,9 +1,14 @@
 import { useGeneres } from "../atelier";
 import { CarteSvg } from "../cartes/CarteSvg";
+import type { Dessin } from "../cartes/toile";
+import { Garde } from "../composants/Garde";
 import { Carnet, Fil } from "../composants/Carnet";
 import { LienCarnet } from "../composants/Liens";
 import { useCarnet } from "../contexte";
 import { useEcranBas } from "../ecran";
+
+/** Le dessin est calculé ici, sous la garde : une carte en panne laisse le reste de la page. */
+const Dessinee = ({ dessiner, bas, titre, cle }: { dessiner: (bas?: boolean) => Dessin; bas: boolean; titre: string; cle: string }) => <CarteSvg dessin={dessiner(bas)} titre={titre} cle={cle} />;
 
 /** Cartes du monde : relevé d'exploration, carte de guilde, un plan par donjon. */
 export function PageCartes({ id }: { id?: string }) {
@@ -12,7 +17,6 @@ export function PageCartes({ id }: { id?: string }) {
   const liste = cartes();
   const active = liste.find((c) => c.id === id) ?? liste[0]!;
   const bas = useEcranBas();
-  const dessin = active.dessiner?.(bas);
   const donjon = active.donjon ? entites.get(active.donjon) : undefined;
   const page = active.page ? entites.get(active.page) : undefined;
 
@@ -28,8 +32,10 @@ export function PageCartes({ id }: { id?: string }) {
         <span className={`etat ${vue === "mj" ? "mj" : "j"}`}>{vue === "mj" ? "Version MJ" : "Version joueurs"}</span>
       </div>
       <div className="carte-zone">
-        {dessin ? (
-          <CarteSvg dessin={dessin} titre={active.titre} cle={active.id} />
+        {active.dessiner ? (
+          <Garde cle={active} vue={vue} quoi="carte">
+            <Dessinee dessiner={active.dessiner} bas={bas} titre={active.titre} cle={active.id} />
+          </Garde>
         ) : (
           <div className="page-vide">
             <p>{vue === "mj" ? "Ce donjon a été écrit à la main : il n'a pas encore de plan." : "Personne n'y est encore entré."}</p>

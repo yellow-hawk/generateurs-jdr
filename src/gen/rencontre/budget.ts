@@ -18,6 +18,9 @@ export function budget(niveau: number, personnages: number, d: Difficulte): numb
   return BUDGET_PX[niveauValide(niveau)]![{ faible: 0, moderee: 1, elevee: 2 }[d]]! * personnages;
 }
 
+/** Budget du cran juste en dessous : au-delà, la rencontre mérite son nom. */
+export const plancherDe = (niveau: number, personnages: number, d: Difficulte): number => (d === "faible" ? 0 : budget(niveau, personnages, d === "elevee" ? "moderee" : "faible"));
+
 export const pxDe = (g: readonly Groupe[]): number => g.reduce((s, x) => s + CREATURE[x.id]!.px * x.n, 0);
 export const nombreDe = (g: readonly Groupe[]): number => g.reduce((s, x) => s + x.n, 0);
 
@@ -34,6 +37,12 @@ export interface Composition {
   chefs?: readonly string[];
   /** Taille maximale, en cases de passage. */
   passage?: number;
+  /** Au-dessus de ce total : la difficulté annoncée est tenue. */
+  plancher?: number;
+  /** Créatures déjà rencontrées ici, et combien de fois : on préfère les autres. */
+  vues?: ReadonlyMap<string, number>;
+  /** Groupes déjà posés ici, à l'identique (voir `signatureDe`). */
+  memes?: ReadonlySet<string>;
 }
 
 /** Largeur de passage qu'il faut à une créature, en cases. */
@@ -47,7 +56,7 @@ function compositions(c: Composition): Groupe[][] {
     return aPortee(x, c.niveau) && x.px <= c.budget && PASSAGE[x.taille] <= (c.passage ?? 3);
   };
   // Un groupe de six, ou de haut niveau, croise des troupes plus nombreuses.
-  const plafond = (x: Creature) => (x.groupe === 1 ? 1 : Math.ceil(x.groupe * Math.max(1, c.personnages / 4) * (c.niveau >= 7 ? 1.5 : 1)));
+  const plafond = (x: Creature) => (x.groupe === 1 ? (c.niveau >= x.fp + 2 ? 2 : 1) : Math.ceil(x.groupe * Math.max(1, c.personnages / 4) * (c.niveau >= 9 ? 2.5 : c.niveau >= 7 ? 2 : c.niveau >= 5 ? 1.5 : 1)));
   const membres = c.membres.filter(ok);
   const chefs: (string | undefined)[] = (c.chefs ?? []).filter(ok);
   const out: Groupe[][] = [];
@@ -77,16 +86,23 @@ function compositions(c: Composition): Groupe[][] {
  * undefined : rien ne tient dans ce budget.
  */
 export function composer(alea: Alea, c: Composition): Groupe[] | undefined {
-  const l = compositions(c).map((g) => ({ g, px: pxDe(g) }));
+  const tous = compositions(c).map((g) => ({ g, px: pxDe(g) })).filter((x) => x.px > (c.plancher ?? 0));
+  const neufs = c.memes?.size ? tous.filter((x) => !c.memes!.has(signatureDe(x.g))) : tous;
+  const l = neufs.length ? neufs : tous;
   if (!l.length) return undefined;
   const haut = l.reduce((m, x) => Math.max(m, x.px), 0);
   const seuil = Math.max(haut * 0.8, Math.min(haut, c.budget * 0.65));
   const bons = l.filter((x) => x.px >= seuil);
   // Le hasard choisit d'abord les créatures, puis leur nombre : sinon les grands groupes, plus nombreux, gagnent toujours.
   const cle = (g: Groupe[]) => g.map((x) => x.id).join("+");
-  const sorte = alea.choisir([...new Set(bons.map((x) => cle(x.g)))]);
+  const sortes = [...new Set(bons.map((x) => cle(x.g)))];
+  const deja = (k: string) => k.split("+").reduce((s, id) => s + (c.vues?.get(id) ?? 0), 0) / k.split("+").length;
+  const peu = Math.min(...sortes.map(deja));
+  const sorte = alea.choisir(sortes.filter((k) => deja(k) <= peu + 0.01));
   return alea.choisir(bons.filter((x) => cle(x.g) === sorte)).g;
 }
+
+export const signatureDe = (g: readonly Groupe[]): string => g.map((x) => `${x.n}${x.id}`).join("+");
 
 /** Plus haut total de PX qu'on puisse réunir dans ce budget. */
 export const meilleur = (c: Composition): number => compositions(c).reduce((m, g) => Math.max(m, pxDe(g)), 0);

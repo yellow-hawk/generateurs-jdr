@@ -141,6 +141,11 @@ export interface Donjon {
   hauteur: number;
   /** Salles vues par le groupe, dans l'ordre. */
   explorees: string[];
+  /**
+   * Les joueurs connaissent ce lieu, même si aucune salle n'est explorée : sa page leur reste ouverte, sans plan.
+   * « ecrit » : la page existait avant le plan. « vu » : ils y sont entrés avant un nouveau plan.
+   */
+  connu?: "ecrit" | "vu";
   /** Pages du carnet liées, fixées à la création. */
   attaches: { lieu?: string; faction?: string; commanditaire?: string; motif?: string };
   contraintes: { peuplement?: string };
@@ -195,6 +200,13 @@ function amorce(p: Passage, s: Salle): Case[] {
   const sol = new Set(casesSalle(s).map(([x, y]) => cle(x, y)));
   const reste = new Map(p.cases.map((c) => [cle(...c), c]));
   let front = p.cases.filter(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => sol.has(cle(x + i!, y + j!))));
+  // Carnets d'avant la correction : un couloir pouvait s'arrêter à une case du sol. On part de sa case la plus proche.
+  if (!front.length) {
+    const cases = casesSalle(s);
+    const loin = ([x, y]: Case) => cases.reduce((m, [a, b]) => Math.min(m, Math.abs(a - x) + Math.abs(b - y)), Infinity);
+    const d = Math.min(...p.cases.map(loin));
+    front = p.cases.filter((c) => loin(c) === d);
+  }
   const out: Case[] = [];
   for (let k = 0; k < LONGUEUR_AMORCE && front.length; k++) {
     for (const c of front) reste.delete(cle(...c));

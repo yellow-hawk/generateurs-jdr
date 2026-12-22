@@ -4,15 +4,16 @@ import { chargerExempleSiVide } from "../core/exemple";
 import { annulerDernier, creerPageVide, ouvrirPage } from "../core/monde";
 import { base } from "../core/stockage";
 import type { CaseVide, Entite, TypeEntite } from "../core/types";
-import type { ContenuMonde, Vue } from "../core/vue";
+import { filtrerPourVue, type ContenuMonde, type Vue } from "../core/vue";
 import { autre, creerPage, equiper, explorer, remplir, trouver, visiter, type Demande, type TypeGenere } from "../gen/actions";
 import { creerPnj, regenererElement, type OptionsPnj } from "../gen/pnj/actions";
 import { ContrainteImpossible } from "../gen/pnj/erreurs";
 import { AtelierContexte, metiersPossibles, preparerApercu, preparerPage, type Atelier } from "./atelier";
+import { Garde } from "./composants/Garde";
 import { BarrePhrase } from "./composants/BarrePhrase";
 import { MarquePages } from "./composants/MarquePages";
 import { PleinEcran } from "./composants/PleinEcran";
-import { CarnetContexte, donneesPourVue, hashVersRoute, routeVersHash, type EtatCarnet, type Route } from "./contexte";
+import { CarnetContexte, donneesPourVue, hashVersRoute, repereDe, routeVersHash, type EtatCarnet, type Route } from "./contexte";
 import { PageAmeliorations } from "./pages/PageAmeliorations";
 import { PageCartes } from "./pages/PageCartes";
 import { PageEntite } from "./pages/PageEntite";
@@ -25,13 +26,13 @@ const CLE_MONDE = "generateurs-jdr/monde";
 /** Temps mort après une création : la seconde frappe d'un double P ne crée pas une autre page. */
 const REPOS_MS = 600;
 /** Pages où P, L et R créent quelque chose même sans case vide. */
-const ACCUEILLE: Partial<Record<TypeEntite, readonly TypeEntite[]>> = { pnj: ["lieu", "donjon", "faction"], lieu: ["lieu"], rencontre: ["lieu", "donjon", "faction"] };
+const ACCUEILLE: Partial<Record<TypeEntite, readonly TypeEntite[]>> = { pnj: ["lieu", "donjon", "faction"], lieu: ["lieu", "donjon"], rencontre: ["lieu", "donjon", "faction"] };
 /** Touches qui remplissent la première case vide du type sur la page affichée. */
 const TOUCHES_CASE: Record<string, TypeEntite> = { p: "pnj", l: "lieu", r: "rencontre" };
 
 export function App() {
   const [mondeId, setMondeId] = useState<string>();
-  const [route, setRoute] = useState<Route>(() => hashVersRoute(location.hash));
+  const [adresse, setRoute] = useState<Route>(() => hashVersRoute(location.hash));
   const [vue, setVue] = useState<Vue>(() => (localStorage.getItem(CLE_VUE) === "mj" ? "mj" : "joueurs"));
   const [phrase, setPhrase] = useState<string>();
   /** Message bref (annulation, tirage refusé). */
@@ -70,6 +71,16 @@ export function App() {
   }, [mondeId]);
   const donnees = useMemo(() => (contenu ? donneesPourVue(contenu, vue) : undefined), [contenu, vue]);
 
+  // Une adresse neutre (#/r/…) désigne une page ou une carte que les joueurs ne connaissent pas.
+  const route = useMemo((): Route => {
+    if (adresse.ecran !== "repere") return adresse;
+    if (!contenu) return { ecran: "sommaire" };
+    const { graine } = contenu.monde;
+    const est = (r: Route) => repereDe(r, graine) === adresse.cle;
+    const page = contenu.entites.map((e): Route => ({ ecran: "page", id: e.id })).find(est);
+    return page ?? contenu.entites.map((e): Route => ({ ecran: "cartes", id: `plan-${e.id}` })).find(est) ?? contenu.entites.map((e): Route => ({ ecran: "cartes", id: e.id })).find(est) ?? { ecran: "sommaire" };
+  }, [adresse, contenu]);
+
   // Ouvrir une page d'entité la note comme « page ouverte » (marque-page 3).
   const idOuvert = route.ecran === "page" ? route.id : undefined;
   useEffect(() => {
@@ -83,17 +94,30 @@ export function App() {
     if (location.hash !== h) location.hash = h;
   }, []);
 
-  // En version joueurs, une page réservée au MJ ne s'ouvre pas, même par l'adresse : retour au sommaire.
-  const idRoute = "id" in route ? route.id : undefined;
-  const routeInterdite =
-    vue === "joueurs" &&
-    (route.ecran === "ameliorations" ||
-      (!!idRoute && !!contenu && !!donnees && !donnees.entites.has(idRoute) && contenu.entites.some((e) => e.id === idRoute)));
+  // Ce que les joueurs n'ont pas le droit d'ouvrir : page réservée, plan d'un donjon où personne n'est entré, améliorations.
+  const cachee = useMemo(() => {
+    if (!contenu) return false;
+    if (route.ecran === "ameliorations") return true;
+    if (!("id" in route) || !route.id) return false;
+    const { id } = route;
+    if (route.ecran === "page") return contenu.entites.some((e) => e.id === id) && !filtrerPourVue(contenu, "joueurs").entites.some((e) => e.id === id);
+    try {
+      return !donneesPourVue(contenu, "joueurs").cartes().some((c) => c.id === id);
+    } catch {
+      return true;
+    }
+  }, [contenu, route]);
+  const routeInterdite = vue === "joueurs" && cachee;
   useEffect(() => {
-    if (!routeInterdite) return;
-    history.replaceState(null, "", "#/sommaire");
-    setRoute({ ecran: "sommaire" });
-  }, [routeInterdite]);
+    if (routeInterdite) {
+      history.replaceState(null, "", "#/sommaire");
+      setRoute({ ecran: "sommaire" });
+    } else if (cachee && contenu && route.ecran !== "ameliorations") {
+      // L'historique du navigateur se lit aussi devant les joueurs : l'adresse d'une page réservée ne dit rien.
+      const neutre = routeVersHash({ ecran: "repere", cle: repereDe(route, contenu.monde.graine) });
+      if (location.hash !== neutre) history.replaceState(null, "", neutre);
+    }
+  }, [cachee, contenu, route, routeInterdite]);
 
   const ouvrirMonde = useCallback((id: string) => {
     localStorage.setItem(CLE_MONDE, id);
@@ -144,10 +168,9 @@ export function App() {
       const g = await annulerDernier(base, mondeId);
       // Le message ne nomme pas la page : elle peut être réservée au MJ.
       setAvis(!g ? "Rien à annuler." : g.retirer.entites.length ? "Dernière création annulée." : "Dernier geste annulé.");
-      const partie = g && hashVersRoute(location.hash);
-      if (partie?.ecran === "page" && g?.retirer.entites.includes(partie.id)) aller(g.retour ? { ecran: "page", id: g.retour } : { ecran: "sommaire" });
+      if (route.ecran === "page" && g?.retirer.entites.includes(route.id)) aller(g.retour ? { ecran: "page", id: g.retour } : { ecran: "sommaire" });
     }, 0);
-  }, [aller, ecrire, mondeId]);
+  }, [aller, ecrire, mondeId, route]);
   useEffect(() => {
     if (!avis) return;
     const t = setTimeout(() => setAvis(undefined), 6000);
@@ -169,7 +192,12 @@ export function App() {
             generes: {
             apercuPage: (type, d) => preparerPage(contenu, vue, { type, ...d } as Demande),
             creerGenere: (type: TypeGenere, d) => creerGenere({ type, ...d } as Demande),
-            autre: (id, element) => ecrire(() => autre(base, id, element), 0),
+            autre: (id, element) =>
+              ecrire(async () => {
+                const vues = contenu.entites.find((e) => e.id === id)?.donnees.donjon?.explorees.length;
+                await autre(base, id, element);
+                if (element === "plan" && vues) setAvis("Nouveau plan : ce ne sont plus les mêmes salles. Marquer à nouveau celles que le groupe a vues.");
+              }, 0),
             equiper: (id) => ecrire(() => equiper(base, id), 0),
             explorer: (id, salle) => ecrire(() => explorer(base, id, salle), 0),
             trouver: (id, passage) => ecrire(() => trouver(base, id, passage), 0),
@@ -181,14 +209,26 @@ export function App() {
   );
 
   // Plein écran : toujours la version joueurs, quelle que soit la vue du MJ.
-  const cartesJoueurs = useMemo(() => (contenu && montree ? donneesPourVue(contenu, "joueurs").cartes() : []), [contenu, montree]);
+  const cartesJoueurs = useMemo(() => {
+    try {
+      return contenu && montree ? donneesPourVue(contenu, "joueurs").cartes() : [];
+    } catch {
+      return [];
+    }
+  }, [contenu, montree]);
   const carteMontree = montree ? cartesJoueurs.find((c) => c.id === montree) : undefined;
   const montrer = useCallback(
     (id?: string) => {
       if (!donnees || !contenu) return;
       const cible = id ?? (route.ecran === "page" ? donnees.cartes().find((c) => c.donjon === route.id || c.page === route.id)?.id : route.ecran === "cartes" ? (donnees.cartes().find((c) => c.id === route.id) ?? donnees.cartes()[0])?.id : undefined);
       if (!cible) return;
-      if (donneesPourVue(contenu, "joueurs").cartes().find((c) => c.id === cible)?.dessiner) setMontree(cible);
+      let prete = false;
+      try {
+        prete = !!donneesPourVue(contenu, "joueurs").cartes().find((c) => c.id === cible)?.dessiner;
+      } catch {
+        return setAvis("Cette carte ne peut pas être montrée pour l'instant.");
+      }
+      if (prete) setMontree(cible);
       else setAvis("Rien à montrer : marquer d'abord une salle explorée.");
     },
     [contenu, donnees, route],
@@ -266,7 +306,9 @@ export function App() {
     return (
       <>
         <Filtres />
-        <PleinEcran dessin={carteMontree.dessiner()} titre={carteMontree.titre} fermer={fermerCarte} />
+        <Garde cle={carteMontree} vue="joueurs" quoi="carte">
+          <PleinEcran dessiner={carteMontree.dessiner} titre={carteMontree.titre} fermer={fermerCarte} />
+        </Garde>
       </>
     );
 
@@ -280,11 +322,13 @@ export function App() {
       <main className={`carnet vue-${vue}`}>
         <MarquePages />
         <div className="ecran" key={routeVersHash(route)}>
+          <Garde cle={donnees} vue={vue} quoi="page" sortie={<a href="#/sommaire">Retour au sommaire</a>}>
           {route.ecran === "sommaire" && <PageSommaire />}
           {route.ecran === "cartes" && <PageCartes id={route.id} />}
           {route.ecran === "page" && (entite ? <PageEntite entite={entite} /> : <PageSommaire />)}
           {route.ecran === "nouvelle" && <PageNouvelle />}
           {route.ecran === "ameliorations" && <PageAmeliorations />}
+          </Garde>
         </div>
         {phrase && (
           <div className="feuillet" role="dialog" aria-label="Phrase notée">

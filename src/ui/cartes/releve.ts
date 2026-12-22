@@ -2,11 +2,13 @@
 // Ce que le groupe n'a pas vu reste au crayon ; les notes de marge et les ratures viennent des pages du carnet.
 import { lisser, type Point as Lieu, type Pt, type Region } from "../../gen/carte/region";
 import { arbre, colline, sapin, souche, symbole, touffe } from "./symboles";
-import { boite, boitesTrace, couper, dansPolygone, ellipse, Etiqueteur, largeur, Main, ruban, tache, tirets, type Boite, type Dessin, type El, type Encre, type Point } from "./toile";
+import { boite, boitesTrace, couper, dansPolygone, ellipse, Etiqueteur, nommerTous, largeur, Main, ruban, tache, tirets, type ANommer, type Boite, type Dessin, type El, type Encre, type Point } from "./toile";
 
 const W = 620;
 const H = 720;
 const MARGE = 474;
+/** Étapes du groupe dessinées en trajet. */
+const ETAPES = 5;
 const X = (p: Pt): Point => [14 + p[0] * 462, 26 + p[1] * 660];
 
 export interface DonneesReleve {
@@ -29,6 +31,9 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
   const lavis = (m: Main, pts: Point[], c: Encre, o: number, dec = 0): void => void els.push({ k: "lavis", d: m.lavis(pts, { jit: 2, dx: dec, dy: dec }), c, o, f: m.filtre() });
   const publics = region.points.filter((p) => !p.reserve);
   const vus = publics.filter((p) => p.visite !== undefined).sort((a, b) => a.visite! - b.visite!);
+  // Au-delà des dernières étapes, le trajet n'est plus qu'un écheveau.
+  const etapes = vus.slice(-ETAPES);
+  const dense = publics.length > 12;
   // Vu de loin : une zone près d'un lieu visité, ou traversée en chemin.
   const pres = (c: Pt, r: number) => vus.some((v) => Math.hypot(v.p[0] - c[0], v.p[1] - c[1]) < r);
 
@@ -96,8 +101,11 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
   // ----- chemins connus, puis le trajet du groupe
   const cote = (id: string) => publics.find((p) => p.id === id);
   const connues = region.routes.filter((r) => cote(r.de) && (r.vers === "bord" ? cote(r.de)?.visite !== undefined : cote(r.vers)));
-  const parcouru = (r: Region["routes"][number]) => cote(r.de)?.visite !== undefined && cote(r.vers)?.visite !== undefined;
+  const recent = (id: string) => etapes.some((e) => e.id === id);
+  const parcouru = (r: Region["routes"][number]) => recent(r.de) && recent(r.vers);
   for (const r of connues) {
+    // Pays bien rempli : les chemins dont on a seulement entendu parler ne sont plus tracés.
+    if (dense && !parcouru(r) && !(cote(r.de)?.visite !== undefined && cote(r.vers)?.visite !== undefined)) continue;
     const m = main(`route-${graineDe(r.de)}-${graineDe(r.vers)}`);
     const t = r.trace.map(X).filter((p) => p[0] < MARGE - 4 && p[0] > 4);
     if (t.length < 3) continue;
@@ -106,8 +114,8 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
     obstacles.push(...boitesTrace(t, 3));
   }
   // Pas de route entre deux étapes : le groupe a coupé à travers.
-  for (let i = 1; i < vus.length; i++) {
-    const [a, b] = [vus[i - 1]!, vus[i]!];
+  for (let i = 1; i < etapes.length; i++) {
+    const [a, b] = [etapes[i - 1]!, etapes[i]!];
     if (connues.some((r) => [r.de, r.vers].includes(a.id) && [r.de, r.vers].includes(b.id))) continue;
     const m = main(`trajet-${i}`);
     const [p, q] = [X(a.p), X(b.p)];
@@ -158,8 +166,9 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
   const parcourues = connues.filter(parcouru);
   parcourues.filter((_, i) => i % 2 === 0).forEach((r, i) => {
     const t = r.trace.map(X);
-    const p = t[Math.floor(t.length * (0.45 + 0.15 * (i % 2)))]!;
-    if (p[0] > MARGE - 20 || publics.some((q) => Math.hypot(X(q.p)[0] - p[0], X(q.p)[1] - p[1]) < 34)) return;
+    // Ni dans l'eau, ni sur un lieu : on plante la tente ailleurs sur le chemin.
+    const p = [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78].map((k) => t[Math.floor(t.length * k)]!).find((q) => q[0] < MARGE - 20 && riv.every((e) => Math.hypot(e[0] - q[0] - 9, e[1] - q[1] + 6) > 26) && publics.every((l) => Math.hypot(X(l.p)[0] - q[0], X(l.p)[1] - q[1]) >= 30));
+    if (!p) return;
     const m = main(`nuit-${i}`);
     const [x, y] = [p[0] + 9, p[1] - 6];
     els.push({ k: "lavis", d: m.lavis([[x - 6, y + 3], [x, y - 10], [x + 6, y + 3]], { jit: 0.5 }), c: "sienne", o: 0.55, f: m.filtre() }, { k: "trait", d: m.plume([[x - 7, y + 4], [x, y - 10], [x + 7, y + 4], [x - 7, y + 4]], { w: 1.1, jit: 0.3 }) });
@@ -184,25 +193,21 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
   et.poser(boite(ex - 2, ey - 25, 98, 34), "échelle");
 
   et.sacres.push(...region.points.filter((p) => p.zone === undefined && (mj || !p.reserve)).map((p) => boite(X(p.p)[0] - 17, X(p.p)[1] - 14, 34, 28)));
-  const nommer = (e: Etiqueteur, liste: Lieu[]): number =>
-    liste.reduce((cout, p) => {
-      const connu = p.visite !== undefined;
-      const s = symbole(main("mesure"), p.genre, p.donjon, 0, 0);
-      const nom = connu ? p.nom : `${p.nom}\u00a0?`;
-      const [x, y] = X(p.p);
-      const b = e.auPlusPres({ t: connu ? 17 : 15, police: "main", p: [x, y], r: connu ? Math.max(s.rx, s.ry) * 0.86 : 10, trait: "encre" }, [20, 13, 9].map((n) => couper(nom, n)));
-      return cout + (b ? Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) : 1000);
-    }, 0);
-  // Une étiquette posée trop tôt peut en priver une autre de place : on essaie quatre ordres, et on garde celui où les noms tombent le plus près.
-  const aNommer = publics.filter((q) => q.zone === undefined);
-  const ordres = [(p: Lieu) => (p.visite !== undefined ? 0 : 1), (p: Lieu) => (p.visite !== undefined ? 1 : 0), (p: Lieu) => p.p[1], (p: Lieu) => -p.p[1]].map((cle) => [...aNommer].sort((a, b) => cle(a) - cle(b)));
-  const essai = (l: Lieu[]): number => {
-    const e = new Etiqueteur(et.cadre, [...et.obstacles, ...et.posees], main("etiquettes"), gros);
+  // Les noms, lieux et bois ensemble : du plus grand au plus petit, puis des numéros renvoyés en marge.
+  const nommes: ANommer[] = publics.map((p) => {
+    const connu = p.visite !== undefined;
+    const z = p.zone === undefined ? undefined : zones[p.zone];
+    const nom = connu || z?.vue ? p.nom : `${p.nom}\u00a0?`;
+    if (z) return { id: p.id, nom, p: [Math.min(z.c[0], MARGE - 70), z.c[1] - z.ry * 0.35], r: 2, t: 16 };
+    const sy = symbole(main("mesure"), p.genre, p.donjon, 0, 0);
+    return { id: p.id, nom, p: X(p.p), r: connu ? Math.max(sy.rx, sy.ry) * 0.86 : 10, t: connu ? 17 : 15 };
+  });
+  const depart = { obstacles: [...et.obstacles], posees: [...et.posees] };
+  const renvois = nommerTous(() => {
+    const e = new Etiqueteur(et.cadre, [...depart.obstacles, ...depart.posees], main("etiquettes"), gros);
     e.sacres = et.sacres;
-    return nommer(e, l);
-  };
-  const choisi = ordres.map((l) => ({ l, n: essai(l) })).reduce((x, y) => (y.n < x.n - 1 ? y : x));
-  nommer(et, choisi.l);
+    return e;
+  }, et, nommes, { police: "main", mini: 14.2, trait: "encre", max: dense ? 58 : 110 });
   for (const p of caches) et.auPlusPres({ t: 14, police: "texte", gras: true, c: "garance", p: X(p.p), r: 10, trait: "garance" }, [couper(p.nom, 24), couper(p.nom, 12)]);
   // Passages de la rivière : une rature où le pont n'est plus.
   region.routes.filter((r) => connues.includes(r) && r.gue).slice(0, 2).forEach((r, i) => {
@@ -212,11 +217,10 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
       et.placer({ lignes: ["pont", "effondré, passer", "au gué"], t: 14, police: "main", p, r: 14, barre: true, max: 90 });
     } else et.placer({ lignes: ["gué ?"], t: 14, police: "main", p, r: 14, max: 60 });
   });
-  zones.forEach(({ z, c, ry, vue }) => {
-    const l = z.lieu ? region.points.find((p) => p.id === z.lieu && !p.reserve) : undefined;
-    if (!vue) return void et.placer({ lignes: [l ? `${l.nom} ?` : { foret: "bois ?", lande: "landes ?", colline: "crêtes ?", marais: "marais ?", brulis: "pas allé : cendres" }[z.sorte]], t: 15, police: "main", p: c, r: 4, centre: true, max: 60 });
-    if (l) et.placer({ lignes: couper(l.nom, 22), t: 16, police: "main", p: [c[0], c[1] - ry * 0.45], r: 6, centre: true, max: 80 });
-    else if (z.sorte === "brulis" || z.sorte === "marais") et.placer({ lignes: [z.sorte === "brulis" ? "cendres" : "tourbe"], t: 14, police: "main", p: c, r: 4, centre: true, max: 50 });
+  zones.forEach(({ z, c, vue }) => {
+    if (z.lieu && region.points.some((p) => p.id === z.lieu && !p.reserve)) return;
+    if (!vue) return void et.placer({ lignes: [{ foret: "bois ?", lande: "landes ?", colline: "crêtes ?", marais: "marais ?", brulis: "pas allé : cendres" }[z.sorte]], t: 15, police: "main", p: c, r: 4, centre: true, max: 60 });
+    if (z.sorte === "brulis" || z.sorte === "marais") et.placer({ lignes: [z.sorte === "brulis" ? "cendres" : "tourbe"], t: 14, police: "main", p: c, r: 4, centre: true, max: 50 });
   });
   const mR = riv[Math.floor(riv.length * 0.6)]!;
   for (const k of [0.6, 0.35, 0.8, 0.2]) if (et.placer({ lignes: [region.riviere.nom], t: 16, police: "main", c: "indigo", p: riv[Math.floor(riv.length * k)] ?? mR, r: 13, max: 26 })) break;
@@ -268,10 +272,21 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
   // ----- marge : pli au crayon, notes du voyageur reliées à ce dont elles parlent
   const mm = main("marge");
   els.push({ k: "trait", d: mm.plume([[MARGE, 10], [MARGE - 2, 360], [MARGE, 712]], { w: 0.7, taper: 0.6 }), c: "crayon" });
-  const colonnes = d.notes.map((n) => ({ ...n, lignes: couper(n.texte, Math.floor(17 / gros)), y: n.lieu ? X(region.points.find((p) => p.id === n.lieu)!.p)[1] : undefined }));
+  // La légende des numéros passe avant les notes du voyageur, qui se poussent.
+  const legende = renvois.flatMap(({ n, nom }) => couper(`${n}. ${nom}`, Math.floor(17 / gros)).map((t, i) => ({ t, i })));
+  const pas = 17 * gros;
+  const hLegende = legende.length ? legende.length * pas + 34 : 0;
+  if (legende.length) {
+    const y0 = H - 24 - hLegende + pas;
+    els.push({ k: "texte", x: MARGE + 11, y: y0, lignes: legende.map((l) => (l.i ? `\u00a0\u00a0\u00a0${l.t}` : l.t)), t: 14 * gros, police: "main" });
+    et.poser(boite(MARGE + 11, y0 - 13 * gros, Math.max(...legende.map((l) => largeur(l.t, 14 * gros, "main") + (l.i ? 12 : 0))), legende.length * pas), legende.map((l) => l.t).join(" "));
+  }
+  let place = H - 60 - hLegende - (legende.length ? 0 : 74);
+  const notes = d.notes.filter((n) => (place -= couper(n.texte, Math.floor(17 / gros)).length * 18 * gros + 14) > 0);
+  const colonnes = notes.map((n) => ({ ...n, lignes: couper(n.texte, Math.floor(17 / gros)), y: n.lieu ? X(region.points.find((p) => p.id === n.lieu)!.p)[1] : undefined }));
   const haut = colonnes.reduce((s, n) => s + n.lignes.length * 18 * gros, 0);
-  const croquis = 74;
-  const vide = Math.max(12, (H - 60 - haut - croquis) / Math.max(1, colonnes.length));
+  const croquis = legende.length ? 0 : 74;
+  const vide = Math.max(12, (H - 60 - hLegende - haut - croquis) / Math.max(1, colonnes.length));
   let y = 44;
   // Un croquis sous la première note qui en appelle un : une clé pour un lieu fouillé, une feuille pour un bois.
   const dessinee = colonnes.sort((a, b) => (a.y ?? 200) - (b.y ?? 200)).findIndex((n) => n.lieu && region.points.some((p) => p.id === n.lieu && (p.donjon || p.zone !== undefined)));
@@ -282,7 +297,7 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
     et.poser(boite(MARGE + 11, yn - 13 * gros, w, n.lignes.length * 17 * gros), n.texte);
     if (n.lieu && n.y !== undefined) els.push({ k: "trait", d: mm.plume([[MARGE + 8, yn + 2], [MARGE - 3, yn + 5]], { w: 1 }) });
     y = yn + n.lignes.length * 17 * gros + 16;
-    if (i === Math.max(0, dessinee)) {
+    if (croquis && i === Math.max(0, dessinee)) {
       const p = region.points.find((q) => q.id === n.lieu);
       els.push(...croquisMarge(mm, MARGE + 66, y + 22, p?.donjon ? 2 : p?.zone !== undefined ? 1 : 0));
       y += croquis;

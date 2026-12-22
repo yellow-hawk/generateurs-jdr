@@ -9,13 +9,14 @@ import {
 import { capitale, melanger, peser } from "../commun";
 import { ContrainteImpossible, type Alternative } from "../pnj/erreurs";
 import { CREATURE } from "../rencontre/bestiaire";
-import { budget, composer, conduiteDe, niveauValide, PASSAGE, pxDe } from "../rencontre/budget";
+import { budget, composer, conduiteDe, niveauValide, PASSAGE, pxDe, signatureDe } from "../rencontre/budget";
 import { convient, PEUPLEMENT, PEUPLEMENTS, vivant, type Peuplement } from "../rencontre/peuplements";
 import { tirerPiege } from "../rencontre/pieges";
-import { EN_SALLE, ISSUES_COMMUNES } from "../rencontre/scenes";
+import { EN_SALLE, familleDe, ISSUES_COMMUNES } from "../rencontre/scenes";
 import { tirerButin, valeurTotale } from "../tresor/butin";
 import type { Style } from "../tresor/objets";
 import { BATISSEURS, PASSAGES } from "./histoire";
+import { convientA, faitsDe, lirePhrase, possibles, type Phrase } from "./phrases";
 import { poser, relier, type Noeud, type Pose } from "./plan";
 import { MODELES, type Fonction, type Modele } from "./salles";
 
@@ -104,26 +105,39 @@ function masque(r: Rect, sorte: "ronde" | "creusee", alea: Alea): string[] {
   );
 }
 
-/** Le couloir est prolongé jusqu'au sol réel d'une salle ronde ou creusée. */
-function prolonger(cases: Case[], s: { rect: Rect; masque?: string[] }, bout: "debut" | "fin", largeur: number): Case[] {
+/**
+ * Le couloir est prolongé jusqu'au sol réel d'une salle ronde ou creusée, par le plus court chemin dans son rectangle.
+ * `prises` : cases déjà données à un autre couloir.
+ */
+function prolonger(cases: Case[], s: { rect: Rect; masque?: string[] }, prises: Set<string>): Case[] {
   if (!s.masque) return [];
+  const { rect: r } = s;
   const sol = new Set(casesSalle(s).map((c) => c.join()));
-  const dans = (x: number, y: number) => x >= s.rect.x && y >= s.rect.y && x < s.rect.x + s.rect.w && y < s.rect.y + s.rect.h;
-  const candidats = largeur > 1 ? cases : [bout === "debut" ? cases[0]! : cases[cases.length - 1]!];
-  const out: Case[] = [];
-  for (const [x, y] of candidats)
-    for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+  const dans = (x: number, y: number) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
+  const COTES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+  const out = new Map<string, Case>();
+  for (const [x, y] of cases)
+    for (const [i, j] of COTES) {
       if (!dans(x + i, y + j)) continue;
-      const pas: Case[] = [];
-      for (let k = 1; dans(x + i * k, y + j * k); k++) {
-        if (sol.has(`${x + i * k},${y + j * k}`)) {
-          out.push(...pas);
+      const depart: Case = [x + i, y + j];
+      // Tout droit d'abord : le couloir ne tourne que s'il le faut.
+      const dirs = [[i, j] as const, ...COTES.filter(([a, b]) => a !== i || b !== j)];
+      const avant = new Map<string, Case | undefined>([[depart.join(), undefined]]);
+      const file = [depart];
+      for (const c of file) {
+        if (sol.has(c.join())) {
+          for (let k = avant.get(c.join()); k; k = avant.get(k.join())) out.set(k.join(), k);
           break;
         }
-        pas.push([x + i * k, y + j * k]);
+        if (prises.has(c.join())) continue;
+        for (const [a, b] of dirs) {
+          const n: Case = [c[0] + a, c[1] + b];
+          if (dans(...n) && !avant.has(n.join())) avant.set(n.join(), c), file.push(n);
+        }
       }
     }
-  return out;
+  for (const k of out.keys()) prises.add(k);
+  return [...out.values()];
 }
 
 /** Porte au bout du couloir, contre la salle. */
@@ -175,8 +189,15 @@ function construire(d: { type: TypeDonjon; taille: TailleDonjon }, alea: Alea): 
   [...salles].sort((a, b) => a.profondeur - b.profondeur || Number(!!a.secrete) - Number(!!b.secrete) || Number(a.id.slice(1)) - Number(b.id.slice(1))).forEach((s, i) => (s.numero = i + 1));
 
   const passages: Passage[] = [];
-  const ajouter = (de: string, vers: string, brut: Case[], largeur: number, plus: Partial<Passage> = {}) => {
-    const cases = [...prolonger(brut, S.get(de)!, "debut", largeur), ...brut, ...prolonger(brut, S.get(vers)!, "fin", largeur)];
+  const prises = new Set<string>();
+  const contre = ([x, y]: Case, r: Rect) => (x >= r.x && x < r.x + r.w && (y === r.y - 1 || y === r.y + r.h)) || (y >= r.y && y < r.y + r.h && (x === r.x - 1 || x === r.x + r.w));
+  const ajouter = (de: string, vers: string, trace: Case[], largeur: number, plus: Partial<Passage> = {}) => {
+    const [a, b] = [S.get(de)!.rect, S.get(vers)!.rect];
+    // Toujours de la première salle vers la seconde, quel que soit l'ordre où le couloir a été posé.
+    const brut = trace.findIndex((c) => contre(c, a)) > trace.findIndex((c) => contre(c, b)) ? [...trace].reverse() : trace;
+    const debut = brut.filter((c) => contre(c, a));
+    const fin = brut.filter((c) => contre(c, b));
+    const cases = [...prolonger(largeur > 1 ? debut : debut.slice(0, 1), S.get(de)!, prises), ...brut, ...prolonger(largeur > 1 ? fin : fin.slice(-1), S.get(vers)!, prises).reverse()];
     passages.push({ id: `p${passages.length + 1}`, de, vers, largeur, cases, ...plus });
   };
   const secrets = alea.derive("secrets");
@@ -203,7 +224,7 @@ function construire(d: { type: TypeDonjon; taille: TailleDonjon }, alea: Alea): 
       if (!cases) continue;
       pose.grille.poser(cases, 2);
       const [de, vers] = a.profondeur <= b.profondeur ? [a, b] : [b, a];
-      ajouter(de.id, vers.id, de === a ? cases : [...cases].reverse(), 1, { boucle: true, ...plus() });
+      ajouter(de.id, vers.id, cases, 1, { boucle: true, ...plus() });
       faits++;
     }
     return faits;
@@ -221,9 +242,10 @@ function construire(d: { type: TypeDonjon; taille: TailleDonjon }, alea: Alea): 
 
   // Entrée, au milieu du mur du bas ; second accès, contre un mur libre.
   const e = salles[0]!;
-  const bas = casesSalle(e).filter((c) => c[1] === e.rect.y + e.rect.h - 1);
-  const ligne = bas.length ? bas : casesSalle(e).filter((c, _, l) => c[1] === Math.max(...l.map((x) => x[1])));
-  const acces: Donjon["acces"] = [{ id: "a1", salle: e.id, nom: "Entrée", case: ligne[Math.floor(ligne.length / 2)]!, cote: "s" }];
+  // Sous le seuil, une bande reste libre jusqu'au bord du plan (voir `poser`) : la porte est dans son axe, contre le sol réel.
+  const axeEntree = e.rect.x + Math.floor(e.rect.w / 2);
+  const colonne = casesSalle(e).filter((c) => c[0] === axeEntree);
+  const acces: Donjon["acces"] = [{ id: "a1", salle: e.id, nom: "Entrée", case: colonne.reduce((x, y) => (y[1] > x[1] ? y : x)), cote: "s" }];
   if (m.second && (!boucle || boucles.suivant() < 0.6)) {
     const cotes = [["n", 0, -1], ["e", 1, 0], ["o", -1, 0], ["s", 0, 1]] as const;
     const l = salles.filter((s) => !s.secrete && s.profondeur > 0 && s.danger <= 3).sort((a, b) => b.profondeur - a.profondeur);
@@ -236,7 +258,7 @@ function construire(d: { type: TypeDonjon; taille: TailleDonjon }, alea: Alea): 
         const c: Case = [cx + i * k, cy + j * k];
         const bord = i ? (i > 0 ? s.rect.x + s.rect.w - 1 : s.rect.x) : j > 0 ? s.rect.y + s.rect.h - 1 : s.rect.y;
         const hors = Math.abs((i ? c[0] : c[1]) - bord);
-        const libre = Array.from({ length: 5 }, (_, n) => n + 1 + hors).every((n) => [-1, 0, 1].every((t) => pose.grille.lire(c[0] + i * n + (j ? t : 0), c[1] + j * n + (i ? t : 0)) === 0));
+        const libre = Array.from({ length: 8 }, (_, n) => n + 1 + hors).every((n) => [-1, 0, 1].every((t) => pose.grille.lire(c[0] + i * n + (j ? t : 0), c[1] + j * n + (i ? t : 0)) === 0));
         if (!libre) continue;
         acces.push({ id: "a2", salle: s.id, nom: m.second!.nom, case: c, cote, secret: { dd: 15, indice: m.second!.indice } });
         break trouver;
@@ -382,14 +404,30 @@ const habileCle = (p: Peuplement): boolean => ["bande", "tribu", "culte"].includ
 
 const STYLE_TYPE: Record<TypeDonjon, Style> = { tombeau: "noble", grotte: "sauvage", mine: "mine", fort: "soldat", temple: "temple", repaire: "brigand" };
 const STYLE_CONDUITE: Partial<Record<Peuplement["conduite"], Style>> = { bande: "brigand", tribu: "marchand", culte: "temple", geant: "marchand", dragon: "noble" };
-const AMBIANCES: Record<TypeDonjon, string[]> = {
-  tombeau: ["L'air n'a pas bougé depuis longtemps, il a un goût de pierre.", "Aucun bruit, pas même une goutte d'eau.", "La poussière retombe derrière vous, plus lentement qu'ailleurs."],
-  grotte: ["Une goutte tombe, toujours au même endroit.", "L'air est humide et froid, les voix portent loin.", "La roche est grasse sous la main."],
-  mine: ["Le bois craque, quelque part au-dessus.", "Une poussière fine danse dans la lumière.", "L'air est lourd, les lampes brûlent plus bas."],
-  fort: ["Le vent siffle dans les fentes des murs.", "Des corneilles s'envolent et ne reviennent pas.", "La pluie a dessiné de longues traces noires sur les murs."],
-  temple: ["Vos pas sonnent comme s'il y avait quelqu'un derrière.", "La lumière tombe de très haut, en biais.", "Quelque chose, ici, donne envie de parler bas."],
-  repaire: ["Une odeur de lampe à huile flotte encore.", "On entend la rue, très loin au-dessus.", "Le sol a été balayé il y a peu."],
+/** Salle vide, sans trace à montrer. Les conditions entre crochets sont lues par phrases.ts. */
+export const AMBIANCES: Record<TypeDonjon, string[]> = {
+  tombeau: ["[!entree !jonche] L'air n'a pas bougé depuis longtemps, il a un goût de pierre.", "[!eau] Aucun bruit, pas même une goutte d'eau.", "[!eau !poussiere] La poussière retombe derrière vous, plus lentement qu'ailleurs."],
+  grotte: ["[!sec !eau] Une goutte tombe, toujours au même endroit.", "[!sec] L'air est humide et froid, les voix portent loin.", "[!sec] La roche est grasse sous la main."],
+  mine: ["[!ciel] Le bois craque, quelque part au-dessus.", "[!eau] Une poussière fine danse dans la lumière.", "[!entree !ciel] L'air est lourd, les lampes brûlent plus bas."],
+  fort: ["[!clos] Le vent siffle dans les fentes des murs.", "[ciel] Des corneilles s'envolent et ne reviennent pas.", "[!clos] La pluie a dessiné de longues traces noires sur les murs.", "[clos] Les pierres suent un peu d'eau, et sentent le fer."],
+  temple: ["[!ciel !echo] Vos pas sonnent comme s'il y avait quelqu'un derrière.", "[haut !noir !clos] La lumière tombe de très haut, en biais.", "Quelque chose, ici, donne envie de parler bas."],
+  repaire: ["Une odeur de lampe à huile flotte encore.", "On entend la rue, très loin au-dessus.", "[!jonche !eau] Le sol a été balayé il y a peu."],
 };
+/** Une salle cachée est close, et personne n'y est venu : ni vent, ni bêtes, ni trace d'un passage récent. */
+export const SECRETES: Record<TypeDonjon, string[]> = {
+  tombeau: ["L'air soupire en s'échappant, comme si la pièce attendait.", "Le linge s'effrite sous le souffle des lampes.", "Aucun pilleur n'est venu jusqu'ici : rien n'est cassé, rien ne manque."],
+  grotte: ["Vos lampes se répètent dans la roche, des dizaines de fois.", "Aucune trace de pas, ni d'homme ni de bête.", "Le moindre bruit tinte, comme dans un verre."],
+  mine: ["Un pic est posé contre le mur, son manche encore droit.", "La poussière de roche n'a gardé qu'une trace de pas, une seule.", "L'air est rance, la flamme des lampes baisse un peu."],
+  fort: ["Aucun jour n'entre, et le mur est froid comme une cave.", "Une chandelle n'a brûlé que d'un doigt, il y a très longtemps.", "Un registre est ouvert, l'encre s'arrête au milieu d'un mot."],
+  temple: ["Une odeur d'encens est restée enfermée avec le reste.", "Rien n'a été touché : la cire des sceaux est intacte.", "Le silence est si épais que vos lampes grésillent fort."],
+  repaire: ["Une couche de poussière couvre tout, bien égale.", "Une lettre cachetée attend, l'adresse à demi effacée.", "La serrure est à l'intérieur, et la clé est restée dessus."],
+};
+/** Dernier recours : vrai partout, ou presque. */
+export const PARTOUT = ["Rien ne bouge.", "[!eau !bruit] Le silence est complet.", "[!noir !haut !jour] La lampe éclaire tout, et rien n'attire l'œil.", "[!eau !jonche !poussiere] Vos pas soulèvent un peu de poussière.", "[!feu] Il fait plus froid ici qu'à côté.", "[!eau !ciel] Un vieux bruit d'eau vient de derrière le mur.", "Le passage suivant se devine à peine.", "Un caillou roule sous un pied, et s'arrête loin.", "Une vieille corde est enroulée dans un coin.", "Quelqu'un a gravé une flèche, puis l'a barrée."];
+
+/** Actes et issues neutres, si une bande tient plus de salles que ses tables n'ont de scènes. */
+const NEUTRES = ["Rien n'a encore remarqué la lumière", "On entend bouger avant de voir", "Les armes sont à portée de main", "Tout s'arrête quand la porte bouge", "Un bruit sourd, puis plus rien", "Il y a du mouvement au fond, et rien devant"];
+const NEUTRES_ISSUE = ["Attendre un quart d'heure, lampes couvertes, et réessayer", "Faire demi-tour : rien ne sort de cette salle", "Longer le mur, un par un : Dextérité (Discrétion) DD 13", "Lancer un objet à l'autre bout, et traverser", "Entrer tous ensemble, lentement, armes basses : Charisme (Persuasion) DD 13", "Passer en courant : Force (Athlétisme) DD 12 pour chacun"];
 
 export function genererDonjon(d: DemandeDonjon): Donjon {
   const racine = creerAlea(d.graine);
@@ -442,37 +480,78 @@ export function genererDonjon(d: DemandeDonjon): Donjon {
     return { ...base, eau: eau.id, vivres: vivres && t.role === "principal" ? vivres.id : ["gelee", "vermine"].includes(p.conduite) ? antre : "dehors", repos: lits, ecologie: "" };
   });
 
-  // Combats : la difficulté suit le danger, le budget n'est jamais dépassé.
-  const activites = new Set<string>();
+  // Combats : la difficulté suit le danger, le budget n'est jamais dépassé, et un poste proche de l'entrée ne vaut jamais plus qu'une salle plus profonde.
+  const faitsSalle = new Map(plan.salles.map((s) => [s.id, faitsDe(plan.fonctions.get(s.id)!, { type, entree: s.profondeur === 0, secrete: s.secrete })]));
+  const dites = new Set<string>();
+  /** Première phrase de chaque salle, choisie d'abord : ce qu'elle dit limite tout le reste. */
+  const vues = racine.derive("descriptions");
+  const premiere = new Map(plan.salles.map((s) => [s.id, lirePhrase(vues.derive(`${s.id}#${tirages[s.id] ?? 0}`).choisir(plan.fonctions.get(s.id)!.lu))]));
+  for (const [id, p] of premiere) for (const x of p.ajoute) faitsSalle.get(id)!.add(x);
+  const scenes = new Set<string>();
+  const nouvelle = (l: string[], faits: Set<string>, alea: Alea): Phrase | undefined => {
+    const r = possibles(l, faits).filter((x) => !scenes.has(x.texte));
+    return r.length ? alea.choisir(r) : undefined;
+  };
+  const rencontres = new Map<string, number>();
+  const groupesPoses = new Set<string>();
+  const combattre = (t: Tenue, id: string, tirage: number): boolean => {
+    const s = S.get(id)!;
+    const i = t.salles.indexOf(id);
+    const alea = pour(`combat-${t.role}`).derive(id).derive(String(tirage));
+    const autres = plan.salles.filter((x) => x.combat && x !== s);
+    const plafond = Math.min(...autres.filter((x) => x.profondeur > s.profondeur).map((x) => x.combat!.px));
+    const seuil = Math.max(0, ...autres.filter((x) => x.profondeur < s.profondeur).map((x) => x.combat!.px));
+    const difficulte = s.danger >= 5 ? "elevee" : s.danger >= 3 && t.role !== "voisin" ? "moderee" : "faible";
+    // Au premier poste, une partie du budget seulement : l'entrée reste la plus sûre.
+    const limite = Math.min(plafond, Math.floor(budget(niveau, personnages, difficulte) * (s.danger === 2 && t.role === "principal" ? 0.8 : 1)));
+    const chefs = i === 0 && t.role !== "voisin" ? t.p.chefs : [];
+    const demande = { budget: Math.max(limite, seuil), niveau, personnages, membres: t.p.membres, chefs, passage: Math.min(t.passage, largeurJusqua(plan, id)), plancher: seuil - 1, vues: rencontres, memes: groupesPoses };
+    if (demande.budget > plafond) return false;
+    // Le chef ou ses troupes : au fond du fond, l'essentiel est d'approcher du budget.
+    const groupes = composer(alea, demande);
+    if (!groupes) return false;
+    groupesPoses.add(signatureDe(groupes));
+    for (const g of groupes) rencontres.set(g.id, (rencontres.get(g.id) ?? 0) + 1);
+    // Ceux qui sont là décident de la scène : trois chiens ne jouent pas aux dés.
+    const conduite = conduiteDe(groupes, t.p.conduite);
+    const E = EN_SALLE[conduite];
+    const nombre = groupes.reduce((n, g) => n + g.n, 0);
+    const gros = [...groupes].sort((a, b) => b.n - a.n)[0]!;
+    const faits = new Set(faitsSalle.get(id)!);
+    if (nombre > 1) faits.add("plusieurs");
+    if (nombre > 2) faits.add("trois");
+    if (vivant(t.p)) faits.add("vivant");
+    faits.add(conduite);
+    const famille = familleDe(gros.id);
+    if (famille) faits.add(famille);
+    const avecChef = chefs.includes(groupes[0]!.id);
+    if (avecChef) faits.add("chef");
+    // Le libellé dit la difficulté réelle, pas celle qu'on visait.
+    const px = pxDe(groupes);
+    const reelle = (["faible", "moderee", "elevee"] as const).find((x) => px <= budget(niveau, personnages, x))!;
+    const role = avecChef || (i === 0 && t.role !== "voisin") ? "chef" : i === 1 && t.role === "principal" ? "guet" : "vie";
+    const activite = nouvelle(E[role], faits, alea) ?? nouvelle([...E.vie, ...E.guet], faits, alea) ?? nouvelle(NEUTRES, faits, alea) ?? lirePhrase(NEUTRES[0]!);
+    scenes.add(activite.texte);
+    for (const x of activite.ajoute) faits.add(x);
+    // Une issue née de la scène passe d'abord : on n'attend pas la fin d'une ronde qui n'existe pas.
+    const issue = nouvelle(E.issue, faits, alea) ?? nouvelle(ISSUES_COMMUNES, faits, alea) ?? nouvelle(NEUTRES_ISSUE, faits, alea) ?? lirePhrase(NEUTRES_ISSUE[0]!);
+    scenes.add(issue.texte);
+    s.combat = { groupes, px, budget: budget(niveau, personnages, reelle), difficulte: reelle, activite: activite.texte, issue: issue.texte };
+    return true;
+  };
+  // Les occupants principaux du fond vers l'entrée, puis le voisin, entre ce qui l'entoure. Un nouveau tirage passe après : les autres salles ne bougent pas.
+  const ordre = [...tenues].sort((a, b) => Number(a.role === "voisin") - Number(b.role === "voisin")).flatMap((t) => t.salles.map((id) => ({ t, id }))).sort((a, b) => Number(a.t.role === "voisin") - Number(b.t.role === "voisin") || S.get(b.id)!.profondeur - S.get(a.id)!.profondeur || Number(b.t.salles[0] === b.id) - Number(a.t.salles[0] === a.id));
+  for (const { t, id } of ordre) combattre(t, id, 0);
+  for (const { t, id } of ordre) if (tirages[id] && S.get(id)!.combat) combattre(t, id, tirages[id]!);
+  // Personne à jouer : la salle n'est pas annoncée comme tenue.
   for (const [k, t] of tenues.entries()) {
-    t.salles.forEach((id, i) => {
-      const s = S.get(id)!;
-      const alea = pour(`combat-${t.role}`).derive(id).derive(String(tirages[id] ?? 0));
-      const difficulte = s.danger >= 5 ? "elevee" : s.danger >= 3 && t.role !== "voisin" ? "moderee" : "faible";
-      const b = budget(niveau, personnages, difficulte);
-      // Au premier poste, une partie du budget seulement : l'entrée reste la plus sûre.
-      const limite = Math.floor(b * (s.danger === 2 && t.role === "principal" ? 0.8 : 1));
-      const passage = Math.min(t.passage, largeurJusqua(plan, id));
-      const groupes = composer(alea, { budget: limite, niveau, personnages, membres: t.p.membres, chefs: i === 0 && t.role !== "voisin" ? t.p.chefs : [], passage });
-      if (!groupes) return;
-      // Ceux qui sont là décident de la scène : trois chiens ne jouent pas aux dés.
-      const conduite = conduiteDe(groupes, t.p.conduite);
-      const E = EN_SALLE[conduite];
-      // Le libellé dit la difficulté réelle, pas celle qu'on visait.
-      const px = pxDe(groupes);
-      const reelle = (["faible", "moderee", "elevee"] as const).find((x) => px <= budget(niveau, personnages, x))!;
-      const role = t.role !== "voisin" && (t.p.chefs.includes(groupes[0]!.id) || (i === 0 && ["garde", "predateur"].includes(conduite))) ? "chef" : i === 1 && t.role === "principal" ? "guet" : "vie";
-      const l = E[role].filter((x) => !activites.has(x));
-      const activite = alea.choisir(l.length ? l : E.vie.some((x) => !activites.has(x)) ? E.vie.filter((x) => !activites.has(x)) : E[role]);
-      activites.add(activite);
-      const issues = [E.issue, ISSUES_COMMUNES].map((x) => x.filter((y) => !activites.has(y))).find((x) => x.length) ?? E.issue;
-      const issue = alea.choisir(issues);
-      activites.add(issue);
-      s.combat = { groupes, px, budget: budget(niveau, personnages, reelle), difficulte: reelle, activite, issue };
-      const passe = Math.max(...groupes.map((g) => PASSAGE[CREATURE[g.id]!.taille]));
-      occupants[k]!.passage = Math.max(occupants[k]!.passage, passe);
-    });
+    const reste = t.salles.filter((id) => S.get(id)!.combat);
+    for (const id of t.salles) if (!reste.includes(id)) parSalle.delete(id);
+    t.salles.splice(0, t.salles.length, ...reste);
+    occupants[k]!.salles = t.salles;
+    for (const id of reste) for (const g of S.get(id)!.combat!.groupes) occupants[k]!.passage = Math.max(occupants[k]!.passage, PASSAGE[CREATURE[g.id]!.taille]);
   }
+  for (let k = tenues.length - 1; k >= 0; k--) if (!tenues[k]!.salles.length) tenues.splice(k, 1), occupants.splice(k, 1);
   // Le plus gros doit pouvoir aller boire et sortir : sinon on lui trouve une autre eau, sur un passage assez large.
   for (const [k, o] of occupants.entries()) {
     const { p } = tenues[k]!;
@@ -495,41 +574,54 @@ export function genererDonjon(d: DemandeDonjon): Donjon {
   const ORDRE = ["cinquante", "trente-cinq", "trente ", "vingt-cinq", "vingt ", "quinze", "douze", "dix "];
   passes.sort((a, b) => ORDRE.findIndex((x) => a.quand.includes(x)) - ORDRE.findIndex((x) => b.quand.includes(x)));
 
-  const vues = racine.derive("descriptions");
-  const dits = new Set<string>();
-  const unique = (l: readonly string[], alea: Alea): string | undefined => {
-    const r = l.filter((x) => !dits.has(x));
-    if (!r.length) return undefined;
-    const t = alea.choisir(r);
-    dits.add(t);
-    return t;
-  };
   const traces = [
     ...bat.traces.map((t) => ({ ...t, de: bat.qui.startsWith("personne") ? "Le lieu lui-même" : "Les bâtisseurs" })),
     ...passes.flatMap((x) => melanger(hist, x.traces).slice(0, 2).map((t) => ({ ...t, de: `${capitale(x.qui)}, ${x.quand}` }))),
   ];
   const parNumero = [...plan.salles].sort((a, b) => a.numero - b.numero);
+  /** Ce qu'on ajoute à la première phrase : un signe des occupants, une trace d'avant, ou l'air du lieu. */
+  const suite = (s: Salle, tirage: number): Phrase => {
+    const alea = vues.derive(`${s.id}#${tirage}`).derive("suite");
+    const faits = faitsSalle.get(s.id)!;
+    const t = parSalle.get(s.id);
+    const l = s.secrete ? [SECRETES[type]] : t ? [t.p.signes, AMBIANCES[type], PARTOUT] : [AMBIANCES[type], PARTOUT];
+    for (const x of l) {
+      const r = possibles(x, faits).filter((p) => !dites.has(p.texte));
+      if (r.length) return alea.choisir(r);
+    }
+    return lirePhrase(PARTOUT[0]!);
+  };
+  const secondes = new Map<string, Phrase>();
   for (const s of parNumero) {
-    const alea = vues.derive(`${s.id}#${tirages[s.id] ?? 0}`);
+    // Une salle tenue montre ses occupants ; une salle vide, ceux d'avant.
+    const k = parSalle.has(s.id) || s.secrete ? -1 : traces.findIndex((x) => convientA(lirePhrase(x.lu), faitsSalle.get(s.id)!));
+    let p: Phrase;
+    if (k >= 0) {
+      const [x] = traces.splice(k, 1);
+      p = lirePhrase(x!.lu);
+      s.traces.push(`${x!.de}. ${x!.mj}`);
+    } else p = suite(s, 0);
+    dites.add(p.texte);
+    secondes.set(s.id, p);
+  }
+  const boivent = occupants.some((o) => vivant(PEUPLEMENT[o.peuplement]!));
+  for (const s of parNumero) {
     const f = plan.fonctions.get(s.id)!;
     const t = parSalle.get(s.id);
-    // Une salle tenue montre ses occupants ; une salle vide, ceux d'avant.
-    const signe = t ? unique(t.p.signes, alea) : undefined;
-    let suite = signe;
-    if (!suite && !s.secrete && traces.length) {
-      const x = traces.shift()!;
-      suite = x.lu;
-      s.traces.push(`${x.de}. ${x.mj}`);
+    if (tirages[s.id] && (t || s.secrete)) {
+      const p = suite(s, tirages[s.id]!);
+      dites.add(p.texte);
+      secondes.set(s.id, p);
     }
-    suite ??= unique(AMBIANCES[type], alea) ?? unique(["Rien ne bouge.", "Le silence est complet.", "La lampe éclaire tout, et rien n'attire l'œil.", "Vos pas soulèvent un peu de poussière.", "Il fait plus froid ici qu'à côté.", "Un vieux bruit d'eau vient de derrière le mur."], alea);
-    s.lecture = [alea.choisir(f.lu), suite].filter(Boolean).join(" ");
+    s.lecture = `${premiere.get(s.id)!.texte} ${secondes.get(s.id)!.texte}`;
     if (t) s.raison = `${f.raison}. Aujourd'hui, ${usage(t, s, occupants[tenues.indexOf(t)]!)}`;
-    else if (s.eau) s.raison = `${f.raison}. Aujourd'hui, tout ce qui vit ici vient y boire`;
+    else if (s.eau && boivent) s.raison = `${f.raison}. Aujourd'hui, tout ce qui vit ici vient y boire`;
   }
   // Les traces qui restent s'ajoutent aux salles tenues, sans changer la lecture.
   for (const x of traces) {
-    const s = parNumero.find((q) => !q.secrete && !q.traces.length);
-    if (s) s.traces.push(`${x.de}. À voir en cherchant : ${x.lu.charAt(0).toLowerCase()}${x.lu.slice(1).replace(/\.$/, "")}. ${x.mj}`);
+    const lu = lirePhrase(x.lu);
+    const s = parNumero.find((q) => !q.secrete && !q.traces.length && convientA(lu, faitsSalle.get(q.id)!));
+    if (s) s.traces.push(`${x.de}. À voir en cherchant : ${lu.texte.charAt(0).toLowerCase()}${lu.texte.slice(1).replace(/\.$/, "")}. ${x.mj}`);
   }
 
   // Trésor : la part du lion au fond, le vrai secret derrière le mur.
@@ -609,7 +701,7 @@ function usage(t: Tenue, s: Salle, o: Occupants): string {
   // « la vermine » et « le culte » se disent au pluriel ailleurs, pas ici.
   const v = (un: string, des: string) => (/^les /.test(les) ? des : un);
   if (t.role === "voisin") return `${les} ${v("l'occupe", "l'occupent")}, et les autres évitent la salle`;
-  if (t.salles[0] === s.id) return vivant(t.p) ? `${les} y ${v("a son", "ont leur")} antre : c'est le point le plus loin de l'entrée qu'${ils} tiennent` : `${les} la gardent, comme au premier jour`;
+  if (t.salles[0] === s.id) return vivant(t.p) ? `${les} y ${v("a son", "ont leur")} antre : c'est le point le plus loin de l'entrée qu'${ils} tiennent` : `${les} ${t.role === "gardien" || t.p.gardien ? "la gardent, comme au premier jour" : "s'y tiennent, et n'en bougent pas"}`;
   if (t.salles[1] === s.id && s.danger <= 3 && ["bande", "tribu", "culte", "geant", "mort-lent", "garde"].includes(t.p.conduite)) return `${les} s'en servent de poste : on n'atteint pas la suite sans passer ici`;
   if (o.vivres === s.id) return `${les} y mangent et y gardent leurs réserves`;
   if (o.repos === s.id) return `${les} y dorment`;

@@ -21,10 +21,10 @@ export function reserveTransmise(e: Entite): boolean {
 
 /**
  * Une page entière est réservée au MJ si elle est marquée, si c'est une amélioration (notes de séance),
- * ou si c'est un donjon généré où le groupe n'est pas encore entré.
+ * ou si c'est un donjon généré où le groupe n'est pas encore entré, et dont il n'a jamais entendu parler.
  */
 export function pageReservee(e: Entite): boolean {
-  return reserveTransmise(e) || (!!e.donnees.donjon && e.donnees.donjon.explorees.length === 0);
+  return reserveTransmise(e) || (!!e.donnees.donjon && !e.donnees.donjon.connu && e.donnees.donjon.explorees.length === 0);
 }
 
 export function versFragments(t: Texte): Fragment[] {
@@ -66,7 +66,14 @@ export function filtrerPourVue(c: ContenuMonde, vue: Vue): ContenuMonde {
     }
     if (d.texte) out.texte = d.texte.map(filtrerTexte).filter((p) => p.length > 0);
     if (d.faits) out.faits = d.faits.filter((f) => !f.mjSeul && !citeReservee(f.valeur)).map(({ libelle, valeur }) => ({ libelle, valeur }));
-    if (d.donjon) out.plan = planVu(d.donjon, "joueurs");
+    if (d.donjon?.explorees.length) {
+      // Un plan abîmé ne doit pas empêcher d'ouvrir le carnet : les joueurs voient la page sans plan.
+      try {
+        out.plan = planVu(d.donjon, "joueurs");
+      } catch {
+        delete out.plan;
+      }
+    }
     if (d.apparence) out.apparence = apparencePublique(d.apparence);
     return out;
   };

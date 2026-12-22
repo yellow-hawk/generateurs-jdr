@@ -12,7 +12,7 @@ import { ContrainteImpossible, type Alternative } from "../pnj/erreurs";
 import { Carte, type GenreLieu } from "../pnj/lieux";
 import type { Regle } from "../regles";
 import { compter, CREATURE, type Terrain } from "./bestiaire";
-import { budget, composer, conduiteDe, LIBELLE_DIFFICULTE, meilleur, niveauValide, nombreDe, pxDe } from "./budget";
+import { budget, composer, conduiteDe, LIBELLE_DIFFICULTE, meilleur, niveauValide, nombreDe, plancherDe, pxDe } from "./budget";
 import { PEUPLEMENT, PEUPLEMENTS, terrainsDe, type Peuplement } from "./peuplements";
 import { DISTANCES, EN_MARCHE, SCENES, TERRAINS } from "./scenes";
 
@@ -46,14 +46,16 @@ const part = (p: Peuplement, t: Terrain, niveau: number, personnages: number, d:
   const b = budget(niveau, personnages, d);
   return meilleur({ budget: b, niveau, personnages, membres: membresIci(p, t), chefs: chefsIci(p, t) }) / b;
 };
-const possibles = (terrain: Terrain, niveau: number, personnages: number, d: Difficulte): Peuplement[] => {
+/** Ces créatures peuvent-elles tenir la difficulté demandée, et pas seulement celle du dessous ? */
+const tient = (p: Peuplement, t: Terrain, niveau: number, personnages: number, d: Difficulte): boolean =>
+  part(p, t, niveau, personnages, d) * budget(niveau, personnages, d) > Math.max(plancherDe(niveau, personnages, d), d === "faible" ? budget(niveau, personnages, d) * 0.35 : 0);
+/** Peuplements de ce terrain qui tiennent la difficulté, les plus proches du budget d'abord. `faute` : à défaut, ce qui s'en approche. */
+const possibles = (terrain: Terrain, niveau: number, personnages: number, d: Difficulte, faute = true): Peuplement[] => {
   const l = PEUPLEMENTS.filter((p) => !p.gardien && (!p.niveaux || (niveau >= p.niveaux[0] && niveau <= p.niveaux[1])) && terrainsDe(p).has(terrain));
-  // Assez dangereux d'abord ; à défaut, ce que ce terrain a de plus proche du budget.
-  for (const seuil of [0.6, 0.35, 0.01]) {
-    const r = l.filter((p) => part(p, terrain, niveau, personnages, d) >= seuil);
-    if (r.length) return r;
-  }
-  return l;
+  const bons = l.filter((p) => tient(p, terrain, niveau, personnages, d));
+  if (bons.length || !faute) return bons;
+  const m = Math.max(0, ...l.map((p) => part(p, terrain, niveau, personnages, d)));
+  return l.filter((p) => m > 0 && part(p, terrain, niveau, personnages, d) >= m * 0.8);
 };
 const DIFFICULTES = ["elevee", "moderee", "faible"] as const;
 
@@ -78,7 +80,17 @@ export function tirerRencontre(d: DemandeRencontre): ChoixRencontre {
 
   const difficulte: Difficulte = c.difficulte ?? d.avant?.difficulte ?? (donjon && /salle 1\b|entrée/i.test(texte) ? "faible" : peser(pour("difficulte"), ["faible", "moderee", "elevee"] as const, (x) => ({ faible: 3, moderee: 4, elevee: 1.5 })[x]));
   // Qui : d'abord ceux qu'un donjon du carnet abrite déjà.
-  const l = possibles(terrain, niveau, personnages, difficulte);
+  const impose = c.difficulte !== undefined;
+  const l = possibles(terrain, niveau, personnages, difficulte, !impose);
+  // La difficulté choisie se tient, ou se refuse : jamais de rencontre plus facile sans le dire.
+  if (impose && !l.length && c.peuplement === undefined) {
+    const autres = DIFFICULTES.filter((x) => x !== difficulte && possibles(terrain, niveau, personnages, x, false).length);
+    const ailleurs = TOUS_TERRAINS.filter((t) => t !== terrain && possibles(t, niveau, personnages, difficulte, false).length).slice(0, 3);
+    throw new ContrainteImpossible<ContraintesRencontre>("contraintes-incompatibles", "difficulte", `Rien de ${LIBELLE_DIFFICULTE[difficulte] === "faible" ? "faible" : `difficulté ${LIBELLE_DIFFICULTE[difficulte]}`} ${TERRAINS[terrain].ou} pour ${personnages} personnages de niveau ${niveau}.`, [
+      ...ailleurs.map((t): Alternative<ContraintesRencontre> => ({ libelle: `difficulté ${LIBELLE_DIFFICULTE[difficulte]}, ${TERRAINS[t].ou}`, contraintes: { ...c, terrain: t } })),
+      ...autres.map((x): Alternative<ContraintesRencontre> => ({ libelle: `difficulté ${LIBELLE_DIFFICULTE[x]}, ${TERRAINS[terrain].ou}`, contraintes: { ...c, terrain, difficulte: x } })),
+    ]);
+  }
   const voisins = new Map<string, Entite>();
   for (const e of carte.lieux) {
     const p = e.donnees.donjon?.occupants.find((o) => o.role === "principal")?.peuplement;
@@ -93,9 +105,10 @@ export function tirerRencontre(d: DemandeRencontre): ChoixRencontre {
       const t = [...terrainsDe(p)].filter((x) => possibles(x, niveau, personnages, difficulte).includes(p)).slice(0, 2);
       throw new ContrainteImpossible<ContraintesRencontre>("occupants-impossibles-ici", "peuplement", `${capitale(p.nom)} : on n'en croise pas ${TERRAINS[terrain].ou}.`, [...t.map((x): Alternative<ContraintesRencontre> => ({ libelle: `${p.court}, ${TERRAINS[x].ou}`, contraintes: { ...c, terrain: x } })), ...proches]);
     }
-    if (part(p, terrain, niveau, personnages, difficulte) < 0.35) {
-      const n = Array.from({ length: 10 }, (_, i) => i + 1).filter((x) => part(p, terrain, x, personnages, difficulte) >= 0.35).sort((a, b) => Math.abs(a - niveau) - Math.abs(b - niveau))[0];
-      const moins = DIFFICULTES.find((x) => x !== difficulte && part(p, terrain, niveau, personnages, x) >= 0.35);
+    const va = (x: number, d: Difficulte) => (impose ? tient(p, terrain, x, personnages, d) : part(p, terrain, x, personnages, d) >= 0.35);
+    if (!va(niveau, difficulte)) {
+      const n = Array.from({ length: 10 }, (_, i) => i + 1).filter((x) => va(x, difficulte)).sort((a, b) => Math.abs(a - niveau) - Math.abs(b - niveau))[0];
+      const moins = DIFFICULTES.find((x) => x !== difficulte && va(niveau, x));
       throw new ContrainteImpossible<ContraintesRencontre>("occupants-hors-niveau", "peuplement", `Rencontre ${LIBELLE_DIFFICULTE[difficulte]}, ${personnages} personnages de niveau ${niveau} : ${p.nom} ${n !== undefined && n < niveau ? "ne suffisent pas" : "sont hors de portée"}.`, [
         ...(moins ? [{ libelle: `${p.court}, difficulté ${LIBELLE_DIFFICULTE[moins]}`, contraintes: { ...c, difficulte: moins } }] : []), ...(n ? [{ libelle: `${p.court}, au niveau ${n}`, contraintes: { ...c, niveau: n } }] : []), ...proches,
       ]);
@@ -103,16 +116,16 @@ export function tirerRencontre(d: DemandeRencontre): ChoixRencontre {
     peuplement = p;
   } else {
     const chezEux = donjon && !/retour/i.test(texte) ? PEUPLEMENT[donjon.occupants.find((o) => o.role === "principal")!.peuplement] : undefined;
-    peuplement = chezEux && part(chezEux, terrain, niveau, personnages, difficulte) > 0 && !tirages.creatures ? chezEux : peser(pour("creatures"), l, (p) => (voisins.has(p.id) ? 4 : 1) * (p.dehors ? 1.5 : 1));
+    peuplement = chezEux && tient(chezEux, terrain, niveau, personnages, difficulte) && !tirages.creatures ? chezEux : peser(pour("creatures"), l, (p) => (voisins.has(p.id) ? 4 : 1) * (p.dehors ? 1.5 : 1));
   }
 
   const b = budget(niveau, personnages, difficulte);
   const alea = pour("creatures").derive("groupe");
-  // Un chef seulement si la rencontre compte : une escarmouche n'a pas de capitaine.
-  const chefs = difficulte === "faible" && part({ ...peuplement, chefs: [] }, terrain, niveau, personnages, difficulte) > 0.4 ? [] : chefsIci(peuplement, terrain);
+  const chefs = chefsIci(peuplement, terrain);
   const membres = membresIci(peuplement, terrain);
-  const base = { budget: b, niveau, personnages, membres, chefs };
-  const groupes = composer(alea, base) ?? composer(alea, { ...base, membres: peuplement.membres, chefs: peuplement.chefs });
+  const base = { budget: b, niveau, personnages, membres, chefs, plancher: plancherDe(niveau, personnages, difficulte) };
+  // Un chef seulement si la rencontre compte : une escarmouche n'a pas de capitaine.
+  const groupes = (difficulte === "faible" && part({ ...peuplement, chefs: [] }, terrain, niveau, personnages, difficulte) > 0.4 ? composer(alea, { ...base, chefs: [] }) : undefined) ?? composer(alea, base) ?? composer(alea, { ...base, plancher: 0 });
   if (!groupes) throw new ContrainteImpossible<ContraintesRencontre>("contraintes-incompatibles", "difficulte", `Une rencontre ${LIBELLE_DIFFICULTE[difficulte]} de niveau ${niveau} laisse ${b} PX : ${peuplement.nom} n'y tiennent pas.`, [{ libelle: "difficulté élevée", contraintes: { ...c, difficulte: "elevee" } }]);
 
   const conduite = conduiteDe(groupes, peuplement.conduite);
