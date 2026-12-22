@@ -103,7 +103,7 @@ const P: Peuplement[] = [
     id: "geants", nom: "des ogres et leurs cousins", les: "les ogres", genre: "m", court: "ogres et trolls", conduite: "geant", membres: ["ogre", "troll", "geant-collines", "geant-pierre"], chefs: ["ettin", "troll", "geant-collines", "geant-pierre", "geant-givre", "geant-feu"], niveaux: [2, 10],
     lieux: { grotte: "l'entrée est assez large pour eux, et le troupeau d'en bas tout près", fort: "ils ont défoncé la porte, et s'y trouvent bien" },
     piste: ["une clôture entière a été arrachée, les piquets avec", "une odeur de viande grillée, et une botte vide sur le bas-côté"],
-    signes: ["[!jonche] Une empreinte de pied nu, longue comme un bras, marque le sol.", "[!bas] Un tronc d'arbre est posé contre le mur, écorcé par l'usage.", "Une carcasse de bœuf est pliée en deux dans un coin.", "Un ronflement fait trembler la poussière."],
+    signes: ["[!jonche] Une empreinte de pied nu, longue comme un bras, marque le sol.", "[!bas] Un tronc d'arbre est posé contre le mur, écorcé par l'usage.", "Une carcasse de bœuf est pliée en deux dans un coin.", "Un ronflement fait trembler l'air."],
     boire: "boivent à même le bassin", manger: "volent du bétail, une bête tous les deux jours", dormir: "dorment n'importe où, longtemps",
   },
   {
@@ -117,7 +117,7 @@ const P: Peuplement[] = [
     id: "goules", nom: "des goules", les: "les goules", genre: "f", court: "goules", conduite: "affame", membres: ["goule", "bleme"], chefs: ["bleme", "vampirien"], voisin: true, niveaux: [1, 8],
     lieux: { tombeau: "elles ont creusé depuis le cimetière, d'une tombe à l'autre", temple: "l'ossuaire du temple les a attirées" },
     piste: ["des tombes fraîches sont ouvertes, la terre rejetée de l'intérieur", "les chiens du voisinage se taisent tous ensemble"],
-    signes: ["[tombes] Des couvercles de tombes sont poussés de l'intérieur.", "Des dalles sont soulevées, la terre rejetée par en dessous.", "Des os portent des marques de dents, humaines.", "Une odeur douce et lourde prend à la gorge."],
+    signes: ["[tombes] Des couvercles de tombes sont poussés de l'intérieur.", "[!eau !jonche] Des dalles sont soulevées, la terre rejetée par en dessous.", "Des os portent des marques de dents, humaines.", "Une odeur douce et lourde prend à la gorge."],
     tient: "la faim des morts les tient près des tombes ; elles ne boivent pas et ne dorment pas",
   },
   {

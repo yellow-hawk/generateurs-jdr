@@ -2,7 +2,7 @@
 // Traits réguliers de graveur (pas de plume), et par-dessus, en version MJ, les mensonges entourés à la garance.
 import type { CarteGuilde } from "../../gen/carte/guilde";
 import { lisser, type Pt } from "../../gen/carte/region";
-import { boite, boitesTrace, chemin, couper, dansPolygone, ellipse, Etiqueteur, largeur, nommerTous, Main, tache, tirets, type ANommer, type Boite, type Dessin, type El, type Encre, type Point } from "./toile";
+import { boite, boitesTrace, chemin, couper, couperLarge, dansPolygone, ellipse, Etiqueteur, largeur, nommerTous, Main, tache, tirets, touche, type ANommer, type Boite, type Dessin, type El, type Encre, type Point } from "./toile";
 
 const W = 620;
 const H = 720;
@@ -85,11 +85,19 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
       const cote = (s: number) => `M${x - ux * 8 - uy * 4 * s} ${y - uy * 8 + ux * 4 * s}L${x + ux * 8 - uy * 4 * s} ${y + uy * 8 + ux * 4 * s}`;
       trait(cote(1) + cote(-1), 1.6);
     }
-    obstacles.push(...boitesTrace(t, 3));
+    obstacles.push(...boitesTrace(t, 3).map((b) => ({ ...b, souple: true })));
   });
 
   // ----- cartouche, légende, échelle, rose : places réservées par la géographie
-  const blocs: Boite[] = [boite(322, 42, 256, 122), boite(42, 560, 154, 122), boite(404, 640, 176, 42)];
+  const mini = 14 * gros;
+  const cartouche: { l: string; t: number; gras?: boolean; filet?: boolean }[] = [
+    { l: c.titre, t: Math.max(mini, Math.min(21, (21 * 232) / largeur(c.titre, 21, "grav", true))), gras: true },
+    ...couperLarge(c.sousTitre, 262, mini, "grav").map((l) => ({ l, t: mini })), { l: "", t: 8, filet: true },
+    ...couperLarge(c.editeur, 262, mini, "grav").map((l) => ({ l, t: mini, gras: true })), ...couperLarge(c.vente, 262, mini, "grav").map((l) => ({ l, t: mini })),
+  ];
+  const hCartouche = cartouche.reduce((x, l) => x + l.t * 1.3, 0) + 26;
+  const wLegende = Math.max(154, 52 + 92 * gros);
+  const blocs: Boite[] = [boite(322, 42, 256, hCartouche), boite(42, 560, wLegende, 122), boite(404, 640, 176, 42)];
   obstacles.push(...blocs);
 
   // ----- signes : carrés pleins pour les bourgs, signes convenus pour le reste
@@ -129,7 +137,7 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
         return [x + Math.cos(a) * r[0] * (1 + i * 0.006), y + Math.sin(a) * r[1] * (1 + i * 0.006)] as Point;
       });
       mj.push({ k: "trait", d: m.plume(tour, { w: 2.4 }), c: "garance" });
-      obstacles.push(...boitesTrace(tour, 1));
+      obstacles.push(...boitesTrace(tour, 1).filter((b) => !rose || !touche(b, boite(rose[0] - 28, rose[1] - 46, 56, 78))));
       if (e.vrai) {
         const [vx, vy] = X(e.vrai);
         const L = Math.hypot(vx - x, vy - y);
@@ -148,7 +156,7 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
     trait(`M${x} ${y - 25}L${x + 4} ${y - 4}L${x + 25} ${y}L${x + 4} ${y + 4}L${x} ${y + 25}L${x - 4} ${y + 4}L${x - 25} ${y}L${x - 4} ${y - 4}Z`, 1);
     trait(`M${x + 4} ${y - 4}l9 -9l-9 5M${x + 4} ${y + 4}l9 9l-5 -9M${x - 4} ${y + 4}l-9 9l9 -5M${x - 4} ${y - 4}l-9 -9l5 9`, 0.7);
     plein(`M${x},${y - 25}L${x + 4},${y - 4}L${x},${y}ZM${x + 25},${y}L${x + 4},${y + 4}L${x},${y}ZM${x},${y + 25}L${x - 4},${y + 4}L${x},${y}ZM${x - 25},${y}L${x - 4},${y - 4}L${x},${y}Z`);
-    f.push({ k: "texte", x, y: y - 30, lignes: ["N"], t: 14, police: "grav", anc: "middle", gras: true });
+    f.push({ k: "texte", x, y: y - 30, lignes: ["N"], t: mini, police: "grav", anc: "middle", gras: true });
     et.poser(boite(x - 26, y - 44, 52, 74), "N");
   }
 
@@ -160,8 +168,8 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
   const nommes: ANommer[] = [...region.points].sort((p, q) => rang(p.genre) - rang(q.genre)).map((p) => {
     const grand = ["ville", "bourg"].includes(p.genre);
     const m = c.mentions[p.id];
-    if (p.zone !== undefined) return { id: p.id, nom: p.nom.toUpperCase(), p: X(p.p), r: 2, t: 14.2 };
-    return { id: p.id, nom: grand ? p.nom.toUpperCase() : p.nom, p: X(p.p), r: 11, t: grand ? 17 : 14.6, gras: true, ...(m ? { sous: [m] } : {}) };
+    if (p.zone !== undefined) return { id: p.id, nom: p.nom.toUpperCase(), long: p.nom, p: X(p.p), r: 2, t: 14.2 };
+    return { id: p.id, nom: grand ? p.nom.toUpperCase() : p.nom, long: p.nom, p: X(p.p), r: 11, t: grand ? 17 : 14.6, gras: true, ...(m ? { sous: [m] } : {}) };
   });
   const depart = { obstacles: [...et.obstacles], posees: [...et.posees], sacres: [...et.sacres] };
   const reserves = c.parcelles.map((p) => boite(X(p.c)[0] - p.rx * 540, X(p.c)[1] - p.ry * 620, p.rx * 1080, p.ry * 1240));
@@ -169,7 +177,7 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
     const e = new Etiqueteur(et.cadre, [...depart.obstacles, ...depart.posees, ...reserves], main("etiquettes"), gros);
     e.sacres = depart.sacres;
     return e;
-  }, et, nommes, { police: "grav", mini: 14.2, trait: "encre", max: region.points.length > 12 ? 58 : 90 });
+  }, et, nommes, { police: "grav", mini: 14.2, trait: "encre", max: 100, dense: region.points.length > 12 });
   for (const k of [0.16, 0.7, 0.45, 0.85]) if (et.placer({ lignes: [region.riviere.nom], t: 14, police: "grav", esp: 1.5, p: axe[Math.floor(axe.length * k)]!, r: 7, max: 22 })) break;
   if (c.sure !== undefined) {
     const t = net(region.routes[c.sure]!.trace.map(X));
@@ -212,24 +220,21 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
   f.push(...et.els.filter((e) => !("c" in e && e.c === "garance")));
 
   // ----- cartouche
-  f.push({ k: "ligne", d: "M322 42H578V164H322Z", e: 0.1, c: "feuille", o: 0 }, { k: "g", dans: [{ k: "trait", d: "M322,42H578V164H322Z", c: "feuille" }] });
-  trait("M322 42H578V164H322Z", 1.7);
-  trait("M328 48H572V158H328Z", 0.7);
-  trait("M322 42l12 0M328 54q8 0 6 -6M572 54q-8 0 -6 -6M328 152q8 0 6 6M572 152q-8 0 -6 6", 0.8);
-  const milieu = (y: number, t: string, z: number, gras = false): void => {
-    // Un titre long rétrécit plutôt que de déborder.
-    const w = largeur(t, z, "grav", gras);
-    f.push({ k: "texte", x: 450, y, lignes: [t], t: Math.max(13, Math.min(z, (z * 232) / w)), police: "grav", anc: "middle", ...(gras ? { gras: true } : {}) });
-  };
-  milieu(78, c.titre, 21, true);
-  milieu(97, c.sousTitre, 14);
-  trait("M392 107H508M446 104l4 3l-4 3l-4 -3z", 1);
-  milieu(127, c.editeur, 14, true);
-  milieu(146, c.vente, 13);
+  const by = 42 + hCartouche;
+  f.push({ k: "trait", d: `M322,42H578V${by}H322Z`, c: "feuille" });
+  trait(`M322 42H578V${by}H322Z`, 1.7);
+  trait(`M328 48H572V${by - 6}H328Z`, 0.7);
+  trait(`M322 42l12 0M328 54q8 0 6 -6M572 54q-8 0 -6 -6M328 ${by - 12}q8 0 6 6M572 ${by - 12}q-8 0 -6 6`, 0.8);
+  let yc = 56;
+  for (const l of cartouche) {
+    if (l.filet) trait(`M392 ${yc + 6}H508M446 ${yc + 3}l4 3l-4 3l-4 -3z`, 1);
+    else f.push({ k: "texte", x: 450, y: yc + l.t * 0.95, lignes: [l.l], t: l.t, police: "grav", anc: "middle", ...(l.gras ? { gras: true } : {}) });
+    yc += l.t * 1.3;
+  }
 
   // ----- légende : seulement ce qui est imprimé
-  f.push({ k: "trait", d: "M42,560H196V682H42Z", c: "feuille" });
-  trait("M42 560H196V682H42Z", 1.1);
+  f.push({ k: "trait", d: `M42,560H${42 + wLegende}V682H42Z`, c: "feuille" });
+  trait(`M42 560H${42 + wLegende}V682H42Z`, 1.1);
   const leg: [string, (y: number) => void][] = [["bourg", (y) => plein(carre(59, y - 5, 5))], ["route", (y) => trait(`M50 ${y - 5}h18`, 2)]];
   if (c.sure !== undefined) leg.push(["route gardée, sûre", (y) => trait(`M50 ${y - 5}h20`, 2.4, { tirets: "8 3" })]);
   leg.push(["sentier", (y) => trait(`M50 ${y - 5}h18`, 1.2, { tirets: "3 4" })]);
@@ -238,36 +243,45 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
   leg.forEach(([t, d], i) => {
     const y = 584 + i * 22;
     d(y);
-    f.push({ k: "texte", x: 78, y, lignes: [t], t: 13, police: "grav" });
+    f.push({ k: "texte", x: 78, y, lignes: [t], t: mini, police: "grav" });
   });
 
   // ----- échelle à quatre cases
   f.push({ k: "trait", d: "M404,640H580V682H404Z", c: "feuille" });
   for (let i = 0; i < 4; i++) (i % 2 ? (d: string) => trait(d, 1) : plein)(`M${420 + i * 34},650H${454 + i * 34}V656H${420 + i * 34}Z`);
-  f.push({ k: "texte", x: 420, y: 674, lignes: ["0"], t: 13, police: "grav", anc: "middle" }, { k: "texte", x: 550, y: 674, lignes: [`${c.lieues} lieues`], t: 13, police: "grav", anc: "middle" });
+  f.push({ k: "texte", x: 420, y: 674, lignes: ["0"], t: mini, police: "grav", anc: "middle" }, { k: "texte", x: 550, y: 674, lignes: [`${c.lieues} lieues`], t: mini, police: "grav", anc: "middle" });
 
   f.push(...mj, ...et.els.filter((e) => "c" in e && e.c === "garance"));
   const m = main("bandes");
   const bandes: El[] = [[0, 14, -38], [558, 2, 40], [0, 676, 38], [560, 688, -36]].map(([x, y, a]) => ({ k: "g", tourne: [a!, x! + 34, y! + 11], dans: [{ k: "lavis", d: m.lavis([[x!, y!], [x! + 34, y! - 1], [x! + 68, y!], [x! + 69, y! + 22], [x! + 34, y! + 23], [x!, y! + 22]], { jit: 1 }), c: "ocre", o: 0.42, f: "url(#lv2)" }] }));
-  // Les noms qui n'ont pas trouvé de place : un papillon collé sous la carte, sur trois colonnes.
-  const bas: El[] = [];
-  let haut = 0;
+  // Les noms qui n'ont pas trouvé de place : un papillon épinglé à droite de la carte. Sur le côté, et non dessous :
+  // une feuille plus haute rapetisserait toutes les écritures à l'écran, une feuille plus large ne coûte rien.
+  const cote: El[] = [];
+  let large = 0;
   if (renvois.length) {
-    const t = 14.2 * gros;
-    const cols = 3;
-    const l = renvois.map(({ n, nom, sous }) => couper(`${n}. ${nom}${sous ? ` ${sous.join(" ")}` : ""}`, Math.floor(23 / gros)));
-    const rangs = Math.ceil(l.length / cols);
-    const hauteurs = Array.from({ length: rangs }, (_, i) => Math.max(...l.filter((_, j) => j % rangs === i).map((x) => x.length)) * t * 1.18 + 4);
-    haut = hauteurs.reduce((x, y) => x + y, 0) + 34;
-    bas.push({ k: "ombre", x: 32, y: H + 9, w: 564, h: haut - 12 }, { k: "grain", x: 28, y: H + 4, w: 564, h: haut - 12 }, { k: "ligne", d: `M34 ${H + 10}H586V${H + haut - 14}H34Z`, e: 0.8 });
-    l.forEach((lignes, j) => {
-      const y = H + 12 + hauteurs.slice(0, j % rangs).reduce((x, q) => x + q, 0) + t;
-      const x = 46 + Math.floor(j / rangs) * 181;
-      bas.push({ k: "texte", x, y, lignes, t, police: "grav" });
-      et.posees.push({ ...boite(x, y - t * 0.92, Math.max(...lignes.map((q) => largeur(q, t, "grav"))), lignes.length * t * 1.18), texte: lignes.join(" ") });
-    });
+    const t = mini;
+    const wCol = 176 * gros;
+    const colonnes: { lignes: string[]; y: number }[][] = [[]];
+    let y = 64;
+    for (const { n, nom, sous } of renvois) {
+      const lignes = couperLarge(`${n}.\u00a0${nom}${sous ? ` ${sous.join(" ")}` : ""}`, wCol - 14, t, "grav");
+      const h = lignes.length * t * 1.18 + 7;
+      if (y + h > H - 50) (colonnes.push([]), (y = 64));
+      colonnes.at(-1)!.push({ lignes, y });
+      y += h;
+    }
+    large = colonnes.length * wCol + 26;
+    const bas = colonnes.length > 1 ? H - 44 : y + 4;
+    cote.push({ k: "ombre", x: W + 6, y: 45, w: large - 14, h: bas - 40 }, { k: "grain", x: W + 2, y: 40, w: large - 14, h: bas - 40 }, { k: "ligne", d: `M${W + 8} 46H${W + large - 18}V${bas - 6}H${W + 8}Z`, e: 0.8 });
+    colonnes.forEach((col, i) =>
+      col.forEach((r) => {
+        const x = W + 18 + i * wCol;
+        cote.push({ k: "texte", x, y: r.y + t * 0.9, lignes: r.lignes, t, police: "grav" });
+        et.posees.push({ ...boite(x, r.y, Math.max(...r.lignes.map((q) => largeur(q, t, "grav"))), r.lignes.length * t * 1.18), texte: r.lignes.join(" ") });
+      }),
+    );
   }
-  return { w: W, h: H + haut, els: [{ k: "g", tourne: [-1.1, 310, 360], dans: f }, ...bandes, ...bas], etiquettes: et.posees, obstacles };
+  return { w: W + large, h: H, els: [{ k: "g", tourne: [-1.1, 310, 360], dans: f }, ...bandes, ...cote], etiquettes: et.posees, obstacles };
 }
 
 const rang = (g: string): number => ({ ville: 0, bourg: 1, hameau: 2 })[g] ?? 3;

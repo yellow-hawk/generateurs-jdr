@@ -23,12 +23,25 @@ describe("budget de PX, règles 2024", () => {
   });
   it("niveaux 1 à 10, 3 à 6 personnages, trois difficultés, huit terrains : jamais dépassé, FP au plus égal au niveau", () => {
     let n = 0;
+    const refus: string[] = [];
     for (const niveau of NIVEAUX)
       for (const personnages of [3, 4, 5, 6])
         for (const difficulte of D)
           for (const terrain of Object.keys(TERRAINS) as Terrain[]) {
-            const x = tirerRencontre({ contenu, graine: `b/${n++}`, contraintes: { niveau, personnages, difficulte, terrain } });
             const ou = `niveau ${niveau}, ${personnages} personnages, ${difficulte}, ${terrain}`;
+            const contraintes = { niveau, personnages, difficulte, terrain } as const;
+            let x: ReturnType<typeof tirerRencontre>;
+            try {
+              x = tirerRencontre({ contenu, graine: `b/${n++}`, contraintes });
+            } catch (e) {
+              // Difficulté qu'aucun habitant de ce terrain ne tient : refusée, avec des alternatives qui marchent.
+              if (!(e instanceof ContrainteImpossible)) throw e;
+              refus.push(ou);
+              expect(e.alternatives.length, ou).toBeGreaterThan(0);
+              for (const a of e.alternatives) expect(() => tirerRencontre({ contenu, graine: "r", contraintes: a.contraintes as ContraintesRencontre }), `${ou} : ${a.libelle}`).not.toThrow();
+              continue;
+            }
+            if (difficulte !== "faible") expect(x.px, `${ou} : difficulté tenue`).toBeGreaterThan(BUDGET_PX[niveau]![D.indexOf(difficulte) - 1]! * personnages);
             expect(x.px, ou).toBe(pxDe(x.groupes));
             expect(x.px, ou).toBeLessThanOrEqual(BUDGET_PX[niveau]![D.indexOf(difficulte)]! * personnages);
             expect(x.px, ou).toBeGreaterThan(0);
@@ -37,6 +50,8 @@ describe("budget de PX, règles 2024", () => {
             expect(x.groupes.length, ou).toBeLessThanOrEqual(3);
           }
     expect(n).toBe(960);
+    // Le refus reste rare : moins d'une demande sur cinquante.
+    expect(refus.length, refus.join(" ; ")).toBeLessThan(20);
   });
   it("chaque peuplement, dans tout budget où il tient", () => {
     let n = 0;
@@ -52,6 +67,16 @@ describe("budget de PX, règles 2024", () => {
         }
     expect(n).toBeGreaterThan(300);
   });
+});
+
+it("difficulté choisie depuis une page du carnet, donjon compris : tenue", () => {
+  for (const page of ["gue-sombre", "charbonniere-combe"])
+    for (const niveau of NIVEAUX)
+      for (const [i, difficulte] of D.entries())
+        for (let k = 0; k < 6; k++) {
+          const x = tirerRencontre({ contenu, graine: `d/${k}`, page, contraintes: { niveau, difficulte } });
+          expect(x.px, `${page}, niveau ${niveau}, ${difficulte}`).toBeGreaterThan(i ? BUDGET_PX[niveau]![i - 1]! * 4 : 0);
+        }
 });
 
 describe("une rencontre est une situation", () => {
@@ -87,9 +112,8 @@ describe("une rencontre est une situation", () => {
 
 describe("bestiaire", () => {
   const srd = CREATURES.filter((c) => !c.src.startsWith("profil:"));
-  it("60 à 120 créatures, chacune avec ses valeurs, son terrain et un bloc complet", () => {
-    expect(srd.length).toBe(99);
-    expect(CREATURES.length).toBeLessThanOrEqual(120);
+  it("plus de cent créatures, chacune avec ses valeurs, son terrain et un bloc complet", () => {
+    expect(srd.length).toBe(113);
     for (const c of CREATURES) {
       expect(c.terrains.length, c.id).toBeGreaterThan(0);
       expect(JSON.stringify(blocCreature(c.id)), c.id).not.toMatch(/undefined|NaN/);

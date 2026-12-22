@@ -34,7 +34,7 @@ const parTaille = (f: (bas: boolean) => Dessin): ((bas?: boolean) => Dessin) => 
   return (bas = false) => (r[bas ? "bas" : "haut"] ??= f(bas));
 };
 /** Sur un écran bas, les cartes s'affichent aux quatre cinquièmes : les écritures grossissent d'autant. */
-const GROS = 1.17;
+const GROS = 1.18;
 const memo = <T>(f: () => T): (() => T) => {
   let r: { v: T } | undefined;
   return () => (r ??= { v: f() }).v;

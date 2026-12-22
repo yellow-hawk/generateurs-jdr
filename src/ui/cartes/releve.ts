@@ -111,7 +111,7 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
     if (t.length < 3) continue;
     if (parcouru(r)) els.push({ k: "trait", d: tirets(m, t, { w: 1.5 }) });
     else els.push({ k: "trait", d: tirets(m, t, { w: 1, trait: 5, blanc: 7 }), c: "crayon" });
-    obstacles.push(...boitesTrace(t, 3));
+    obstacles.push(...boitesTrace(t, 3).map((b) => ({ ...b, souple: true })));
   }
   // Pas de route entre deux étapes : le groupe a coupé à travers.
   for (let i = 1; i < etapes.length; i++) {
@@ -122,7 +122,7 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
     const mi: Point = [(p[0] + q[0]) / 2 + m.decalage(26), (p[1] + q[1]) / 2 + m.decalage(26)];
     const t = lisser([p, mi, q], 3) as Point[];
     els.push({ k: "trait", d: tirets(m, t, { w: 1.4 }) });
-    obstacles.push(...boitesTrace(t, 3));
+    obstacles.push(...boitesTrace(t, 3).map((b) => ({ ...b, souple: true })));
   }
 
   // ----- symboles
@@ -157,7 +157,7 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
     const [a, b] = [X(g.de), X(g.vers)];
     const t = lisser([a, [(a[0] + b[0]) / 2 + m.decalage(24), (a[1] + b[1]) / 2 + 18], b], 3) as Point[];
     els.push({ k: "trait", d: tirets(m, t, { w: 2.3, trait: 4, blanc: 6 }), c: "garance" });
-    obstacles.push(...boitesTrace(t, 3));
+    obstacles.push(...boitesTrace(t, 3).map((b) => ({ ...b, souple: true })));
     return { g, t };
   });
 
@@ -180,7 +180,7 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
   const et = new Etiqueteur(boite(6, 14, MARGE - 14, H - 24), obstacles, main("etiquettes"), gros);
   // Nord et échelle, en bas à droite de la page de gauche.
   const mn = main("nord");
-  const outils: El[] = [{ k: "trait", d: mn.plume([[424, 640], [425, 610], [425, 584]], { w: 1.5 }) + mn.plume([[416, 597], [425, 582], [433, 598]], { w: 1.3 }) }, { k: "texte", x: 425, y: 576, lignes: ["N"], t: 16, police: "main", anc: "middle" }];
+  const outils: El[] = [{ k: "trait", d: mn.plume([[424, 640], [425, 610], [425, 584]], { w: 1.5 }) + mn.plume([[416, 597], [425, 582], [433, 598]], { w: 1.3 }) }, { k: "texte", x: 425, y: 576, lignes: ["N"], t: 16 * gros, police: "main", anc: "middle" }];
   const placeNord = [[424, 612], [440, 60], [30, 60], [30, 640]].find(([x, y]) => et.libre(boite(x! - 16, y! - 52, 32, 84), 4)) ?? [424, 612];
   const [nx, ny] = [placeNord[0]! - 424, placeNord[1]! - 612];
   els.push({ k: "g", dans: decaler(outils, nx, ny) });
@@ -189,8 +189,8 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
   const oE = [[40, 690], [330, 690], [180, 700]].find(([x, y]) => et.libre(boite(x! - 4, y! - 26, 100, 36), 3)) ?? [40, 690];
   const [ex, ey] = oE as [number, number];
   els.push({ k: "trait", d: mn.plume([[ex, ey], [ex + 82, ey + 1]], { w: 1.3 }) + mn.plume([[ex, ey - 6], [ex, ey + 6]], { w: 1 }) + mn.plume([[ex + 41, ey - 4], [ex + 41, ey + 4]], { w: 1 }) + mn.plume([[ex + 82, ey - 5], [ex + 82, ey + 6]], { w: 1 }) });
-  els.push({ k: "texte", x: ex, y: ey - 11, lignes: ["2 km"], t: 14, police: "main", barre: true }, { k: "texte", x: ex + 42, y: ey - 11, lignes: [km], t: 14, police: "main" });
-  et.poser(boite(ex - 2, ey - 25, 98, 34), "échelle");
+  els.push({ k: "texte", x: ex, y: ey - 11, lignes: ["2 km"], t: 14 * gros, police: "main", barre: true }, { k: "texte", x: ex + 42 * gros, y: ey - 11, lignes: [km], t: 14 * gros, police: "main" });
+  et.poser(boite(ex - 2, ey - 11 - 14 * gros, 98 * gros, 20 + 14 * gros), "échelle");
 
   et.sacres.push(...region.points.filter((p) => p.zone === undefined && (mj || !p.reserve)).map((p) => boite(X(p.p)[0] - 17, X(p.p)[1] - 14, 34, 28)));
   // Les noms, lieux et bois ensemble : du plus grand au plus petit, puis des numéros renvoyés en marge.
@@ -207,7 +207,7 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
     const e = new Etiqueteur(et.cadre, [...depart.obstacles, ...depart.posees], main("etiquettes"), gros);
     e.sacres = et.sacres;
     return e;
-  }, et, nommes, { police: "main", mini: 14.2, trait: "encre", max: dense ? 58 : 110 });
+  }, et, nommes, { police: "main", mini: 14.2, trait: "encre", max: 100, dense });
   for (const p of caches) et.auPlusPres({ t: 14, police: "texte", gras: true, c: "garance", p: X(p.p), r: 10, trait: "garance" }, [couper(p.nom, 24), couper(p.nom, 12)]);
   // Passages de la rivière : une rature où le pont n'est plus.
   region.routes.filter((r) => connues.includes(r) && r.gue).slice(0, 2).forEach((r, i) => {
@@ -273,7 +273,7 @@ export function dessinerReleve(d: DonneesReleve): Dessin {
   const mm = main("marge");
   els.push({ k: "trait", d: mm.plume([[MARGE, 10], [MARGE - 2, 360], [MARGE, 712]], { w: 0.7, taper: 0.6 }), c: "crayon" });
   // La légende des numéros passe avant les notes du voyageur, qui se poussent.
-  const legende = renvois.flatMap(({ n, nom }) => couper(`${n}. ${nom}`, Math.floor(17 / gros)).map((t, i) => ({ t, i })));
+  const legende = renvois.flatMap(({ n, nom }) => couper(`${n}.\u00a0${nom}`, Math.floor(17 / gros)).map((t, i) => ({ t, i })));
   const pas = 17 * gros;
   const hLegende = legende.length ? legende.length * pas + 34 : 0;
   if (legende.length) {

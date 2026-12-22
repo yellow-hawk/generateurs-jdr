@@ -60,7 +60,7 @@ const fautes = (d: Dessin): string[] => {
   const out: string[] = [];
   d.etiquettes.forEach((a, i) => {
     for (const b of d.etiquettes.slice(i + 1)) if (touche(a, b)) out.push(`${a.texte} / ${b.texte}`);
-    for (const o of d.obstacles) if (touche(a, o)) out.push(`${a.texte} sur un signe ou une route`);
+    for (const o of d.obstacles) if (!o.souple && touche(a, o)) out.push(`${a.texte} sur un signe ou sur l'eau`);
     if (a.x0 < 0 || a.y0 < 0 || a.x1 > d.w || a.y1 > d.h) out.push(`${a.texte} sort de la feuille`);
   });
   return [...new Set(out)];

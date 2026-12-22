@@ -406,7 +406,7 @@ const STYLE_TYPE: Record<TypeDonjon, Style> = { tombeau: "noble", grotte: "sauva
 const STYLE_CONDUITE: Partial<Record<Peuplement["conduite"], Style>> = { bande: "brigand", tribu: "marchand", culte: "temple", geant: "marchand", dragon: "noble" };
 /** Salle vide, sans trace à montrer. Les conditions entre crochets sont lues par phrases.ts. */
 export const AMBIANCES: Record<TypeDonjon, string[]> = {
-  tombeau: ["[!entree !jonche] L'air n'a pas bougé depuis longtemps, il a un goût de pierre.", "[!eau] Aucun bruit, pas même une goutte d'eau.", "[!eau !poussiere] La poussière retombe derrière vous, plus lentement qu'ailleurs."],
+  tombeau: ["[!entree !jonche] L'air n'a pas bougé depuis longtemps, il a un goût de pierre.", "[!eau !humide] Aucun bruit, pas même une goutte d'eau.", "[!eau !poussiere] La poussière retombe derrière vous, plus lentement qu'ailleurs."],
   grotte: ["[!sec !eau] Une goutte tombe, toujours au même endroit.", "[!sec] L'air est humide et froid, les voix portent loin.", "[!sec] La roche est grasse sous la main."],
   mine: ["[!ciel] Le bois craque, quelque part au-dessus.", "[!eau] Une poussière fine danse dans la lumière.", "[!entree !ciel] L'air est lourd, les lampes brûlent plus bas."],
   fort: ["[!clos] Le vent siffle dans les fentes des murs.", "[ciel] Des corneilles s'envolent et ne reviennent pas.", "[!clos] La pluie a dessiné de longues traces noires sur les murs.", "[clos] Les pierres suent un peu d'eau, et sentent le fer."],
@@ -423,7 +423,7 @@ export const SECRETES: Record<TypeDonjon, string[]> = {
   repaire: ["Une couche de poussière couvre tout, bien égale.", "Une lettre cachetée attend, l'adresse à demi effacée.", "La serrure est à l'intérieur, et la clé est restée dessus."],
 };
 /** Dernier recours : vrai partout, ou presque. */
-export const PARTOUT = ["Rien ne bouge.", "[!eau !bruit] Le silence est complet.", "[!noir !haut !jour] La lampe éclaire tout, et rien n'attire l'œil.", "[!eau !jonche !poussiere] Vos pas soulèvent un peu de poussière.", "[!feu] Il fait plus froid ici qu'à côté.", "[!eau !ciel] Un vieux bruit d'eau vient de derrière le mur.", "Le passage suivant se devine à peine.", "Un caillou roule sous un pied, et s'arrête loin.", "Une vieille corde est enroulée dans un coin.", "Quelqu'un a gravé une flèche, puis l'a barrée."];
+export const PARTOUT = ["Rien ne bouge.", "[!eau !bruit] Le silence est complet.", "[!noir !haut !jour !eau !jonche] La lampe éclaire tout, et rien n'attire l'œil.", "[!eau !jonche !poussiere] Vos pas soulèvent un peu de poussière.", "[!feu] Il fait plus froid ici qu'à côté.", "[!eau !ciel] Un vieux bruit d'eau vient de derrière le mur.", "Des rayures anciennes marquent le seuil.", "Un caillou roule sous un pied, et s'arrête loin.", "Une vieille corde est enroulée dans un coin.", "Quelqu'un a gravé une flèche, puis l'a barrée."];
 
 /** Actes et issues neutres, si une bande tient plus de salles que ses tables n'ont de scènes. */
 const NEUTRES = ["Rien n'a encore remarqué la lumière", "On entend bouger avant de voir", "Les armes sont à portée de main", "Tout s'arrête quand la porte bouge", "Un bruit sourd, puis plus rien", "Il y a du mouvement au fond, et rien devant"];

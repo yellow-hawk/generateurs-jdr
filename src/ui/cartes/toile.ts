@@ -21,6 +21,8 @@ export interface Boite {
   y0: number;
   x1: number;
   y1: number;
+  /** Chemin : sur une carte pleine, un nom peut l'interrompre, comme le fait un graveur. */
+  souple?: boolean;
 }
 export interface Etiquette extends Boite {
   texte: string;
@@ -51,6 +53,17 @@ export function couper(t: string, max: number): string[] {
   for (const m of t.split(" ")) {
     const l = out[out.length - 1];
     if (l !== undefined && l.length + m.length + 1 <= max) out[out.length - 1] = `${l} ${m}`;
+    else out.push(m);
+  }
+  return out;
+}
+
+/** Coupe un texte pour qu'il tienne dans une largeur donnée. */
+export function couperLarge(t: string, w: number, taille: number, police: Police): string[] {
+  const out: string[] = [];
+  for (const m of t.split(" ")) {
+    const l = out[out.length - 1];
+    if (l !== undefined && largeur(`${l} ${m}`, taille, police) <= w) out[out.length - 1] = `${l} ${m}`;
     else out.push(m);
   }
   return out;
@@ -105,6 +118,8 @@ export class Etiqueteur {
       else this.grille.set(c, [b]);
     }
   }
+  /** Les noms peuvent interrompre un chemin (jamais un signe, l'eau ou un autre nom). */
+  passe = false;
   /** Ajoute un obstacle après coup (décor déjà posé). */
   eviter(b: Boite): void {
     this.obstacles.push(b);
@@ -116,7 +131,7 @@ export class Etiqueteur {
   }
   libre(b: Boite, marge = 2): boolean {
     const m = Math.max(marge, 3);
-    for (const c of this.cles(b, m)) for (const o of this.grille.get(c) ?? []) if (touche(b, o, marge)) return false;
+    for (const c of this.cles(b, m)) for (const o of this.grille.get(c) ?? []) if (!(this.passe && o.souple) && touche(b, o, marge)) return false;
     return true;
   }
 
@@ -140,14 +155,20 @@ export class Etiqueteur {
     return this.posees[this.posees.length - 1];
   }
 
-  /** Numéro de renvoi contre un signe. S'il n'y a aucune place, il se pose dessus : mieux vaut un signe couvert qu'un lieu sans nom. */
+  /** Numéro de renvoi contre un signe. Sans place libre, il peut couvrir un chemin, jamais un autre texte ni un autre signe. */
   numero(n: number, p: Point, r: number, police: Police): void {
     const d = { lignes: [String(n)], t: 15, police, gras: true, p, r };
-    if (this.placer({ ...d, max: 16 })) return;
+    if (this.placer({ ...d, max: 14 })) return;
     const t = d.t * this.k;
-    const w = largeur(String(n), t, police, true);
-    const libre = ([[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 1.6, r * 1.6], [-r * 1.6, r * 1.6], [r * 1.6, -r * 1.6], [-r * 1.6, -r * 1.6]] as Point[]).map(([x, y]) => boite(p[0] + x - w / 2, p[1] + y - t * 0.6, w, t * 1.18)).find((b) => this.posees.every((e) => !touche(b, e)));
-    this.ecrire({ ...d, t }, libre ?? boite(p[0] - w / 2, p[1] - t * 0.6, w, t * 1.18));
+    const [w, h] = [largeur(String(n), t, police, true), t * 1.18];
+    const signes = this.sacres.filter((b) => !touche(b, boite(p[0] - 1, p[1] - 1, 2, 2)));
+    for (let q = r + 6; q < 90; q += 3)
+      for (let k = 0; k < 16; k++) {
+        const b = boite(p[0] + Math.cos((k * Math.PI) / 8) * (q + w / 2 - 4) - w / 2, p[1] + Math.sin((k * Math.PI) / 8) * (q + h / 2 - 4) - h / 2, w, h);
+        if (b.x0 < this.cadre.x0 || b.y0 < this.cadre.y0 || b.x1 > this.cadre.x1 || b.y1 > this.cadre.y1 || this.posees.some((e) => touche(b, e, 1)) || signes.some((e) => touche(b, e))) continue;
+        return this.ecrire({ ...d, t }, b);
+      }
+    this.ecrire({ ...d, t }, boite(p[0] - w / 2, p[1] - h / 2, w, h));
   }
 
   private chercher(d: DemandeEtiquette): (Boite & { trait?: string }) | undefined {
@@ -170,7 +191,9 @@ export class Etiqueteur {
       const loin = Math.hypot(Math.max(b.x0 - px, 0, px - b.x1), Math.max(b.y0 - py, 0, py - b.y1));
       if (d.max !== undefined && loin > d.max) break;
       if (!this.libre(b, d.marge ?? 2)) continue;
-      const trait = d.trait && loin > d.r + 16 ? this.trait(b, [px, py], d.r) : undefined;
+      // Un trait dès que l'étiquette s'éloigne, ou qu'elle est plus près d'un autre signe que du sien.
+      const voisin = this.sacres.some((q) => !touche(q, boite(px - 1, py - 1, 2, 2)) && Math.hypot(Math.max(b.x0 - (q.x0 + q.x1) / 2, 0, (q.x0 + q.x1) / 2 - b.x1), Math.max(b.y0 - (q.y0 + q.y1) / 2, 0, (q.y0 + q.y1) / 2 - b.y1)) < loin + 4);
+      const trait = d.trait && loin > d.r + (voisin ? 4 : 12) ? this.trait(b, [px, py], d.r) : undefined;
       if (trait === null) continue;
       return trait ? { ...b, trait } : b;
     }
@@ -209,6 +232,8 @@ export class Etiqueteur {
 export interface ANommer {
   id: string;
   nom: string;
+  /** Nom écrit dans la légende, s'il n'est pas le même (capitales sur la carte). */
+  long?: string;
   p: Point;
   r: number;
   /** Corps du texte quand la place ne manque pas. */
@@ -220,33 +245,45 @@ export interface ANommer {
  * Nomme tous les lieux d'une carte. On essaie plusieurs ordres, puis des lettres plus petites (jamais sous `mini`).
  * Ce qui ne tient vraiment pas reçoit un numéro près de son signe, et son nom va dans la légende rendue ici : aucun lieu ne reste muet.
  */
-export function nommerTous(neuf: () => Etiqueteur, vrai: Etiqueteur, lieux: ANommer[], o: { police: Police; mini: number; trait: Encre; max: number }): { n: number; nom: string; sous?: string[] }[] {
-  const poser = (e: Etiqueteur, l: ANommer[], petit: boolean): { cout: number; muets: ANommer[] } => {
+export function nommerTous(neuf: () => Etiqueteur, vrai: Etiqueteur, lieux: ANommer[], o: { police: Police; mini: number; trait: Encre; max: number; dense: boolean }): { n: number; nom: string; sous?: string[] }[] {
+  const poser = (e: Etiqueteur, l: ANommer[], petit: boolean, passe: boolean): { cout: number; muets: ANommer[] } => {
     let cout = 0;
     const muets: ANommer[] = [];
     for (const x of l) {
       const d = { t: petit ? o.mini : x.t, police: o.police, ...(x.gras ? { gras: true } : {}), p: x.p, r: x.r, trait: o.trait, max: o.max, ...(x.sous ? { sous: x.sous } : {}) };
-      const b = e.auPlusPres(d, [22, 15, 10].map((n) => couper(x.nom, n)));
+      const coupes = [22, 15, 10].map((n) => couper(x.nom, n));
+      let b = e.auPlusPres(d, coupes);
+      if (!b && passe) {
+        e.passe = true;
+        b = e.auPlusPres(d, coupes);
+        e.passe = false;
+      }
       if (b) cout += Math.hypot(Math.max(b.x0 - x.p[0], 0, x.p[0] - b.x1), Math.max(b.y0 - x.p[1], 0, x.p[1] - b.y1));
       else cout += 1000, muets.push(x);
     }
     return { cout, muets };
   };
   const cles = [() => 0, (x: ANommer) => x.p[1], (x: ANommer) => -x.p[1], (x: ANommer) => x.p[0], (x: ANommer) => -x.p[0], (x: ANommer) => -x.nom.length - (x.sous ? 40 : 0)];
-  let choix: { l: ANommer[]; petit: boolean; cout: number } | undefined;
-  for (const petit of [false, true]) {
-    for (const c of cles) {
-      const l = [...lieux].sort((a, b) => c(a) - c(b));
-      const { cout } = poser(neuf(), l, petit);
-      if (!choix || cout < choix.cout - 1) choix = { l, petit, cout };
+  let choix: { l: ANommer[]; petit: boolean; passe: boolean; cout: number } | undefined;
+  const essayer = (l: ANommer[], petit: boolean, passe: boolean): ANommer[] => {
+    const { cout, muets } = poser(neuf(), l, petit, passe);
+    if (!choix || cout < choix.cout - 1) choix = { l, petit, passe, cout };
+    return muets;
+  };
+  for (const [petit, passe] of o.dense ? [[true, false], [true, true]] as const : [[false, false], [true, false], [true, true]] as const) {
+    for (const c of cles) essayer([...lieux].sort((a, b) => c(a) - c(b)), petit, passe);
+    // Les noms restés dehors passent devant, quelques fois de suite : ils ont le moins de places possibles.
+    for (let k = 0, l = choix!.l; k < 5 && choix!.cout >= 1000; k++) {
+      const muets = essayer(l, petit, passe);
+      l = [...muets, ...l.filter((x) => !muets.includes(x))];
     }
     if (choix!.cout < 1000) break;
   }
-  const { muets } = poser(vrai, choix!.l, choix!.petit);
+  const { muets } = poser(vrai, choix!.l, choix!.petit, choix!.passe);
   return muets.sort((a, b) => a.p[1] - b.p[1]).map((x, i) => {
     const n = i + 1;
     vrai.numero(n, x.p, x.r, o.police);
-    return { n, nom: x.nom, ...(x.sous ? { sous: x.sous } : {}) };
+    return { n, nom: x.long ?? x.nom, ...(x.sous ? { sous: x.sous } : {}) };
   });
 }
 
