@@ -1,5 +1,5 @@
 import { Carnet, Fil } from "../composants/Carnet";
-import { LienCarnet } from "../composants/Liens";
+import { LienCarnet, TexteRiche } from "../composants/Liens";
 import { useCarnet } from "../contexte";
 import { Planche } from "../svg/Planche";
 
@@ -21,7 +21,7 @@ export function PageCartes({ id }: { id?: string }) {
         <h2>{active?.nom ?? "Aucune carte"}</h2>
         <span className={`etat ${vue === "mj" ? "mj" : "j"}`}>{vue === "mj" ? "Version MJ" : "Version joueurs"}</span>
       </div>
-      <div className="carte-zone">{active && <Planche carte={active} />}</div>
+      <div className="carte-zone">{active && <Planche carte={active} vue={vue} />}</div>
     </>
   );
 
@@ -40,7 +40,7 @@ export function PageCartes({ id }: { id?: string }) {
           >
             <span className="rond" aria-hidden="true" />
             <b>{c.nom}</b>
-            <span className="d">{c.donnees.resume}</span>
+            <span className="d">{c.donnees.resume && <TexteRiche texte={c.donnees.resume} />}</span>
           </button>
         ))}
       </div>
@@ -49,22 +49,20 @@ export function PageCartes({ id }: { id?: string }) {
           Page de la carte : <LienCarnet entite={active} />
         </p>
       )}
-      <h3>Caché aux joueurs sur cette carte</h3>
-      {vue === "mj" ? (
-        <ul className="cache-liste">
-          {cache.map(([a, b]) => (
-            <li key={a}>
-              <span className="m mj" aria-hidden="true" />
-              <span>
-                <b>{a}</b> : {b}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="discret">
-          Passez en version MJ (touche <kbd>V</kbd>) pour voir ce qui est caché.
-        </p>
+      {vue === "mj" && (
+        <>
+          <h3>Caché aux joueurs sur cette carte</h3>
+          <ul className="cache-liste">
+            {cache.map(([a, b]) => (
+              <li key={a}>
+                <span className="m mj" aria-hidden="true" />
+                <span>
+                  <b>{a}</b> : {b}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </>
   );

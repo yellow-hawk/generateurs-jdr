@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { creerPageVide } from "../../core/monde";
 import { base } from "../../core/stockage";
 import type { TypeEntite } from "../../core/types";
@@ -26,7 +26,10 @@ export function PageNouvelle() {
   const [nom, setNom] = useState("");
   const ouverte = monde.pageOuverte ? entites.get(monde.pageOuverte) : undefined;
 
+  const enCours = useRef(false); // un double clic ne crée qu'une page
   const creer = async () => {
+    if (enCours.current) return;
+    enCours.current = true;
     const libelle = nom.trim() || `Nouvelle page (${TYPES.find(([t]) => t === type)?.[1]})`;
     const e = await creerPageVide(
       base,

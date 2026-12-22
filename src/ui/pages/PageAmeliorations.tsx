@@ -1,7 +1,7 @@
 import { renvoisDe } from "../../core/monde";
 import { Carnet, Fil } from "../composants/Carnet";
 import { Renvoi } from "../composants/Renvoi";
-import { useCarnet } from "../contexte";
+import { routeVersHash, useCarnet } from "../contexte";
 
 /** Ce qui a bloqué en séance. Lot D1 : lecture ; l'écriture automatique par la phrase arrive au lot D4. */
 export function PageAmeliorations() {
@@ -38,7 +38,7 @@ export function PageAmeliorations() {
               </div>
               <div>
                 <div className="phrase">
-                  <a href={`#/page/${e.id}`}>« {d.phrase} »</a>
+                  <a href={routeVersHash({ ecran: "page", id: e.id })}>« {d.phrase} »</a>
                   <span className={`statut ${fait ? "ok" : ""}`}>{fait ? "Fait" : "À traiter"}</span>
                 </div>
                 {fait ? (

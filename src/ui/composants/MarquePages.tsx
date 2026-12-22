@@ -11,7 +11,7 @@ interface Onglet {
 
 /** Bandes d'essai de couleur déchirées sur la tranche droite (touches 1 à 5). */
 export function MarquePages() {
-  const { monde, entites, route, aller } = useCarnet();
+  const { monde, entites, vue, route, aller } = useCarnet();
   const ouverte = monde.pageOuverte ? entites.get(monde.pageOuverte) : undefined;
   const aTraiter = [...entites.values()].filter(
     (e) => e.type === "amelioration" && e.donnees.statut !== "fait",
@@ -27,15 +27,17 @@ export function MarquePages() {
       actif: route.ecran === "page",
     },
     { touche: "4", libelle: "Nouvelle page", classe: "objet", route: { ecran: "nouvelle" }, actif: route.ecran === "nouvelle" },
-    {
+  ];
+  // Notes de séance du MJ : pas de marque-page en version joueurs.
+  if (vue === "mj")
+    onglets.push({
       touche: "5",
       libelle: "Améliorations",
       classe: "amelioration",
       route: { ecran: "ameliorations" },
       actif: route.ecran === "ameliorations",
       compteur: aTraiter,
-    },
-  ];
+    });
   return (
     <nav className="onglets" aria-label="Marque-pages">
       {onglets.map((o) => (

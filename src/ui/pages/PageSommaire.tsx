@@ -1,17 +1,17 @@
 import { useRef, useState } from "react";
-import { base, exporterMonde, importerMonde } from "../../core/stockage";
+import { base, exporterMonde, importerMonde, MondeDejaPresent } from "../../core/stockage";
 import { renvoisDe } from "../../core/monde";
-import type { Entite } from "../../core/types";
+import type { Entite, Monde } from "../../core/types";
 import { Carnet, Fil } from "../composants/Carnet";
 import { LienCarnet, Vignette } from "../composants/Liens";
 import { CaseVide } from "../composants/Renvoi";
-import { TYPES_AFFICHAGE, useCarnet } from "../contexte";
+import { routeVersHash, TYPES_AFFICHAGE, useCarnet } from "../contexte";
 import { accroche, minusculeInitiale } from "./outils";
 
 const INDEX = ["pnj", "lieu", "faction", "donjon", "objet"] as const;
 
 export function PageSommaire() {
-  const { monde, entites, liens, cases, creerIci } = useCarnet();
+  const { monde, entites, liens, cases, vue, creerIci } = useCarnet();
   const lieu = monde.lieuDuGroupe ? entites.get(monde.lieuDuGroupe) : undefined;
   const recents = monde.recents.map((id) => entites.get(id)).filter((e): e is Entite => !!e);
   const croises = lieu
@@ -23,10 +23,11 @@ export function PageSommaire() {
   const casesLieu = lieu ? cases.filter((c) => c.surEntite === lieu.id) : [];
   const casePnj = casesLieu.find((c) => c.type === "pnj");
   const compte = (t: string) => [...entites.values()].filter((e) => e.type === t).length;
-  const secrets = liens.filter((l) => l.mjSeul).length;
+  const secrets = liens.filter((l) => l.nature === "secret").length;
   const aTraiter = [...entites.values()].filter((e) => e.type === "amelioration" && e.donnees.statut !== "fait");
+  // Entretien du carnet : utile au MJ seulement.
   const sansRenvoi = [...entites.values()].filter(
-    (e) => e.type !== "amelioration" && !liens.some((l) => l.de === e.id || l.vers === e.id),
+    (e) => vue === "mj" && e.type !== "amelioration" && !liens.some((l) => l.de === e.id || l.vers === e.id),
   );
 
   const gauche = (
@@ -69,7 +70,7 @@ export function PageSommaire() {
           <h2 className="espace">Croisés à {lieu.nom}</h2>
           <div className="croises">
             {croises.map((p) => (
-              <a key={p.id} className="croquis" href={`#/page/${p.id}`}>
+              <a key={p.id} className="croquis" href={routeVersHash({ ecran: "page", id: p.id })}>
                 <Vignette entite={p} taille={96} />
                 <span>{p.nom}</span>
               </a>
@@ -99,11 +100,13 @@ export function PageSommaire() {
             <span className="pig">{TYPES_AFFICHAGE[t].pigment}</span>
           </div>
         ))}
-        <div className="idx secret mj-seul">
-          <span className="n">{secrets}</span>
-          <span className="q">Secrets</span>
-          <span className="pig">encre seule</span>
-        </div>
+        {vue === "mj" && (
+          <div className="idx secret">
+            <span className="n">{secrets}</span>
+            <span className="q">Secrets</span>
+            <span className="pig">encre seule</span>
+          </div>
+        )}
       </div>
       {(aTraiter.length > 0 || sansRenvoi.length > 0) && (
         <>
@@ -153,9 +156,11 @@ export function PageSommaire() {
 
 /** Sauvegarde fichier : export et import JSON du monde. */
 function Sauvegarde() {
-  const { monde } = useCarnet();
+  const { monde, ouvrirMonde } = useCarnet();
   const fichier = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
+  /** Sauvegarde d'un monde déjà présent, en attente de l'accord du MJ. */
+  const [aConfirmer, setAConfirmer] = useState<{ brut: unknown; present: Monde }>();
 
   const exporter = async () => {
     const s = await exporterMonde(base, monde.id);
@@ -167,13 +172,29 @@ function Sauvegarde() {
     URL.revokeObjectURL(a.href);
     setMessage("Carnet sauvegardé dans un fichier.");
   };
-  const importer = async (f: File) => {
+  const importer = async (brut: unknown, remplacer = false) => {
+    setAConfirmer(undefined);
     try {
-      const m = await importerMonde(base, JSON.parse(await f.text()));
-      setMessage(`Carnet « ${m.nom} » rouvert depuis le fichier.`);
+      const m = await importerMonde(base, brut, remplacer);
+      ouvrirMonde(m.id);
+      setMessage(`Carnet « ${m.nom} » ouvert depuis le fichier.`);
     } catch (e) {
-      setMessage(`Fichier refusé : ${e instanceof Error ? e.message : String(e)}`);
+      if (e instanceof MondeDejaPresent) {
+        setMessage("");
+        setAConfirmer({ brut, present: e.present });
+      } else setMessage(`Fichier refusé, rien n'a changé. ${e instanceof Error ? e.message : String(e)}`);
     }
+  };
+  const lireFichier = async (f: File) => {
+    let brut: unknown;
+    try {
+      brut = JSON.parse(await f.text());
+    } catch {
+      setAConfirmer(undefined);
+      setMessage("Fichier refusé, rien n'a changé. Ce n'est pas un fichier JSON complet.");
+      return;
+    }
+    await importer(brut);
   };
   return (
     <div className="sauvegarde">
@@ -190,13 +211,25 @@ function Sauvegarde() {
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) void importer(f);
+          if (f) void lireFichier(f);
           e.target.value = "";
         }}
       />
       <span className="message" role="status">
         {message}
+        {aConfirmer &&
+          `Le carnet « ${aConfirmer.present.nom} » (séance ${aConfirmer.present.seanceEnCours}) existe déjà. Le remplacer par le fichier ?`}
       </span>
+      {aConfirmer && (
+        <>
+          <button type="button" className="trait" onClick={() => void importer(aConfirmer.brut, true)}>
+            Remplacer
+          </button>
+          <button type="button" className="trait" onClick={() => setAConfirmer(undefined)}>
+            Annuler
+          </button>
+        </>
+      )}
     </div>
   );
 }

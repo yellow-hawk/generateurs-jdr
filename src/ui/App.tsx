@@ -1,12 +1,13 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chargerExempleSiVide } from "../core/exemple";
 import { ouvrirPage, remplirCase } from "../core/monde";
 import { base } from "../core/stockage";
 import type { CaseVide, TypeEntite } from "../core/types";
+import type { ContenuMonde, Vue } from "../core/vue";
 import { BarrePhrase } from "./composants/BarrePhrase";
 import { MarquePages } from "./composants/MarquePages";
-import { CarnetContexte, hashVersRoute, routeVersHash, type EtatCarnet, type Route, type Vue } from "./contexte";
+import { CarnetContexte, donneesPourVue, hashVersRoute, routeVersHash, type EtatCarnet, type Route } from "./contexte";
 import { PageAmeliorations } from "./pages/PageAmeliorations";
 import { PageCartes } from "./pages/PageCartes";
 import { PageEntite } from "./pages/PageEntite";
@@ -15,6 +16,7 @@ import { PageSommaire } from "./pages/PageSommaire";
 import { Filtres } from "./svg/Filtres";
 
 const CLE_VUE = "generateurs-jdr/vue";
+const CLE_MONDE = "generateurs-jdr/monde";
 /** Touches qui remplissent la première case vide du type sur la page affichée. */
 const TOUCHES_CASE: Record<string, TypeEntite> = { p: "pnj", l: "lieu", r: "rencontre" };
 
@@ -25,7 +27,11 @@ export function App() {
   const [phrase, setPhrase] = useState<string>();
 
   useEffect(() => {
-    void chargerExempleSiVide(base).then(setMondeId);
+    void chargerExempleSiVide(base).then(async (premier) => {
+      // Rouvrir le dernier monde affiché, s'il existe toujours.
+      const dernier = localStorage.getItem(CLE_MONDE);
+      setMondeId(dernier && (await base.mondes.get(dernier)) ? dernier : premier);
+    });
   }, []);
 
   // L'adresse (#/page/…) est la source de la route : Précédent et rechargement marchent.
@@ -35,26 +41,54 @@ export function App() {
     return () => window.removeEventListener("hashchange", surHash);
   }, []);
 
-  const monde = useLiveQuery(() => (mondeId ? base.mondes.get(mondeId) : undefined), [mondeId]);
-  const entites = useLiveQuery(() => (mondeId ? base.entites.where("mondeId").equals(mondeId).toArray() : []), [mondeId]);
-  const liens = useLiveQuery(() => (mondeId ? base.liens.where("mondeId").equals(mondeId).toArray() : []), [mondeId]);
-  const cases = useLiveQuery(() => (mondeId ? base.cases.where("mondeId").equals(mondeId).toArray() : []), [mondeId]);
-  const parId = useMemo(() => new Map((entites ?? []).map((e) => [e.id, e])), [entites]);
+  // Une seule lecture : monde, pages, liens et cases viennent toujours du même instant.
+  const contenu = useLiveQuery(async (): Promise<ContenuMonde | undefined> => {
+    if (!mondeId) return undefined;
+    return base.transaction("r", [base.mondes, base.entites, base.liens, base.cases], async () => {
+      const m = await base.mondes.get(mondeId);
+      if (!m) return undefined;
+      const [entites, liens, cases] = await Promise.all([
+        base.entites.where("mondeId").equals(mondeId).toArray(),
+        base.liens.where("mondeId").equals(mondeId).toArray(),
+        base.cases.where("mondeId").equals(mondeId).toArray(),
+      ]);
+      return { monde: m, entites, liens, cases };
+    });
+  }, [mondeId]);
+  const donnees = useMemo(() => (contenu ? donneesPourVue(contenu, vue) : undefined), [contenu, vue]);
 
   // Ouvrir une page d'entité la note comme « page ouverte » (marque-page 3).
   const idOuvert = route.ecran === "page" ? route.id : undefined;
   useEffect(() => {
-    if (mondeId && idOuvert && parId.has(idOuvert)) void ouvrirPage(base, mondeId, idOuvert);
-  }, [mondeId, idOuvert, parId]);
+    if (donnees && idOuvert && donnees.entites.has(idOuvert)) void ouvrirPage(base, donnees.monde.id, idOuvert);
+  }, [donnees, idOuvert]);
 
   const aller = useCallback((r: Route) => {
     setPhrase(undefined);
+    setRoute(r);
     const h = routeVersHash(r);
     if (location.hash !== h) location.hash = h;
-    else setRoute(r);
+  }, []);
+
+  // En version joueurs, une page réservée au MJ ne s'ouvre pas, même par l'adresse : retour au sommaire.
+  const idRoute = "id" in route ? route.id : undefined;
+  const routeInterdite =
+    vue === "joueurs" &&
+    (route.ecran === "ameliorations" ||
+      (!!idRoute && !!contenu && !!donnees && !donnees.entites.has(idRoute) && contenu.entites.some((e) => e.id === idRoute)));
+  useEffect(() => {
+    if (!routeInterdite) return;
+    history.replaceState(null, "", "#/sommaire");
+    setRoute({ ecran: "sommaire" });
+  }, [routeInterdite]);
+
+  const ouvrirMonde = useCallback((id: string) => {
+    localStorage.setItem(CLE_MONDE, id);
+    setMondeId(id);
   }, []);
 
   const basculerVue = useCallback(() => {
+    setPhrase(undefined); // la phrase du MJ ne reste pas à l'écran devant les joueurs
     setVue((v) => {
       const n = v === "mj" ? "joueurs" : "mj";
       localStorage.setItem(CLE_VUE, n);
@@ -62,9 +96,16 @@ export function App() {
     });
   }, []);
 
+  const creationEnCours = useRef(false);
   const creerIci = useCallback(
     (c: CaseVide) => {
-      void remplirCase(base, c).then((e) => aller({ ecran: "page", id: e.id }));
+      if (creationEnCours.current) return;
+      creationEnCours.current = true;
+      void remplirCase(base, c.id)
+        .then((e) => e && aller({ ecran: "page", id: e.id }))
+        .finally(() => {
+          creationEnCours.current = false;
+        });
     },
     [aller],
   );
@@ -78,7 +119,8 @@ export function App() {
         (document.activeElement as HTMLElement | null)?.blur();
         return;
       }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // e.repeat : une touche maintenue ne compte qu'une fois.
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if ((e.target as HTMLElement).closest("input, select, textarea")) return;
       if (e.key === "/") {
         e.preventDefault();
@@ -88,9 +130,9 @@ export function App() {
       if (e.key >= "1" && e.key <= "5") {
         const i = Number(e.key) - 1;
         if (i === 2) {
-          const ouverte = monde?.pageOuverte;
+          const ouverte = donnees?.monde.pageOuverte;
           if (ouverte) aller({ ecran: "page", id: ouverte });
-        } else aller(ecrans[i]!);
+        } else if (i !== 4 || vue === "mj") aller(ecrans[i]!);
         return;
       }
       const k = e.key.toLowerCase();
@@ -99,7 +141,8 @@ export function App() {
         return;
       }
       const type = TOUCHES_CASE[k];
-      if (type && monde && cases) {
+      if (type && donnees) {
+        const { monde, cases } = donnees;
         const surPage = route.ecran === "page" ? route.id : route.ecran === "sommaire" ? monde.lieuDuGroupe : undefined;
         const c = cases.find((x) => x.surEntite === surPage && x.type === type);
         if (c) creerIci(c);
@@ -107,14 +150,14 @@ export function App() {
     };
     document.addEventListener("keydown", surTouche);
     return () => document.removeEventListener("keydown", surTouche);
-  }, [aller, basculerVue, creerIci, monde, cases, route]);
+  }, [aller, basculerVue, creerIci, donnees, route, vue]);
 
-  if (!monde || !entites || !liens || !cases) {
+  if (!donnees || routeInterdite) {
     return <div className="chargement">Ouverture du carnet…</div>;
   }
 
-  const etat: EtatCarnet = { monde, entites: parId, liens, cases, vue, route, aller, basculerVue, creerIci };
-  const entite = route.ecran === "page" ? parId.get(route.id) : undefined;
+  const etat: EtatCarnet = { ...donnees, route, aller, basculerVue, creerIci, ouvrirMonde };
+  const entite = route.ecran === "page" ? donnees.entites.get(route.id) : undefined;
 
   return (
     <CarnetContexte.Provider value={etat}>

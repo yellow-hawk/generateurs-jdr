@@ -53,8 +53,9 @@ kbd {
 .secret { --c: var(--encre); }
 .mj, .amelioration { --c: var(--garance); }
 
-/* version joueurs : ce qui est réservé au MJ disparaît */
-.vue-joueurs .mj-seul { display: none !important; }
+/* version MJ : ce qui est réservé est à la garance. En version joueurs, ces éléments
+   n'existent pas dans la page (core/vue.ts) : ne jamais cacher un secret en CSS. */
+.frag-mj, .rv.reserve .rel { color: var(--garance); }
 
 /* ---------- le carnet ---------- */
 .carnet {
@@ -91,9 +92,10 @@ kbd {
 .onglet .lib { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onglet::before { content: ""; position: absolute; inset: 0; z-index: -1; background-color: var(--papier); -webkit-mask: var(--dechire) 0 0/100% 100%; mask: var(--dechire) 0 0/100% 100%; }
 .onglet::after { content: ""; position: absolute; inset: 3px 6px 3px 8px; z-index: -1; background: var(--c); opacity: .32; mix-blend-mode: multiply; -webkit-mask: var(--trait-v) 0 0/100% 100%; mask: var(--trait-v) 0 0/100% 100%; }
-.onglet:hover::after { opacity: .45; }
+.onglet:hover::after { opacity: .38; }
 .onglet[aria-current="page"] { transform: rotate(180deg) translateX(-12px); }
-.onglet[aria-current="page"]::after { opacity: .62; }
+/* 0,42 au lieu de 0,62 (passation) : au-delà, le texte passe sous 4,5 de contraste */
+.onglet[aria-current="page"]::after { opacity: .42; }
 .onglet kbd { font-weight: 400; }
 .onglet .pastille {
   display: inline-block; color: #fff; background: var(--garance); border-radius: 48% 52% 45% 55%;
@@ -152,6 +154,7 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 
 /* emplacement de portrait (lot D5) : rond de papier lavé du pigment, initiales */
 .vign {
+  width: var(--taille); height: var(--taille);
   flex: none; display: inline-flex; align-items: center; justify-content: center; position: relative; isolation: isolate;
   border-radius: 50% 46% 52% 48%; background: var(--papier-2);
   font-family: var(--titre); font-weight: 600; font-size: 14px; color: var(--encre);
@@ -179,7 +182,7 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 .idx.secret::before { opacity: .14; }
 .idx .n { font-family: var(--titre); font-weight: 600; font-size: 26px; line-height: 1; grid-row: span 2; }
 .idx .q { font-weight: 600; font-size: 15px; }
-.idx .pig { font-family: var(--main); font-size: 14px; color: var(--brun); line-height: 1.25; }
+.idx .pig { font-family: var(--main); font-size: 14px; color: var(--encre); line-height: 1.25; }
 .alerte { position: relative; padding: 4px 0 4px 22px; }
 .alerte::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--garance); opacity: .5; -webkit-mask: var(--trait-v) 0 0/100% 100%; mask: var(--trait-v) 0 0/100% 100%; }
 .alerte p { margin: 0 0 6px; font-size: 14px; }
@@ -210,7 +213,8 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 .etat { font-size: 13px; font-weight: 600; padding: 1px 10px; position: relative; isolation: isolate; white-space: nowrap; }
 .etat::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); opacity: .32; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
 .etat.j { --c: var(--indigo); }
-.etat.mj { --c: var(--garance); color: var(--garance); }
+.etat.mj { --c: var(--garance); }
+.entete-txt .etat { align-self: flex-start; margin-bottom: 6px; }
 .carte-zone { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .planche { height: 100%; width: auto; max-width: 100%; display: block; }
 /* étiquettes de carte : liseré papier partout (décision 2026-12-22), lisible même sur 5 couches de lavis */
@@ -270,7 +274,7 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 .bascule-vue { display: flex; gap: 6px; align-items: center; background: var(--grain), var(--papier); padding: 7px 12px; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; transform: rotate(.5deg); }
 .bascule-vue button { padding: 4px 10px; font-size: 14px; }
 .bascule-vue button[aria-pressed="true"]::before { content: ""; position: absolute; inset: 2px; z-index: -1; background: var(--indigo); opacity: .38; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
-.bascule-vue button.vmj[aria-pressed="true"] { color: var(--garance); border-color: var(--garance); }
+.bascule-vue button.vmj[aria-pressed="true"] { border-color: var(--garance); }
 .bascule-vue button.vmj[aria-pressed="true"]::before { background: var(--garance); opacity: .28; }
 
 /* ---------- feuillet : feuille volante tenue par une bande de papier gommé ---------- */
@@ -285,6 +289,34 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 .feuillet .tape { font-size: 15px; color: var(--brun); font-family: var(--main); margin-bottom: 6px; }
 .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .actions button { border: 1.5px solid var(--encre); background: transparent; border-radius: var(--rayon); padding: 6px 11px; font-size: 14px; }
+
+/* écran étroit : le marque-page actif (qui ressort de 12 px) reste entier dans la fenêtre */
+@media (max-width: 1470px) and (min-width: 901px) { .onglets { right: -8px; } }
+
+/* ---------- ordinateur portable (1366x768) : tout tient sans défiler ---------- */
+@media (max-height: 820px) and (min-width: 901px) {
+  .page { padding-top: 14px; padding-bottom: 34px; }
+  .onglets { top: 14px; gap: 2px; }
+  .onglet { padding: 10px 0 12px; max-height: 165px; }
+  .fil { margin-bottom: 6px; }
+  .grand-titre { font-size: 48px; margin: 0 0 6px; }
+  .graine { margin: 2px 0 6px; }
+  .contenu > p { margin-bottom: 6px; }
+  .espace { margin-top: 10px; }
+  h2 { margin-bottom: 4px; }
+  .recent { min-height: 36px; padding: 3px 0; }
+  .recent .vign { --taille: 32px !important; }
+  .croises { margin-bottom: 0; gap: 12px 20px; }
+  .croquis .vign { --taille: 72px !important; font-size: 22px; }
+  .croquis.vide .cadre { width: 88px; height: 72px; }
+  .index { gap: 6px 16px; margin-bottom: 10px; }
+  .rv { padding: 3px 0; }
+  .rv .rel, .rv .nom { line-height: 1.25; }
+  .rv .vign { --taille: 36px !important; }
+  .groupe { margin-top: 6px; }
+  .creer { padding: 4px 12px; }
+  .portrait-attente { width: 120px; height: 120px; padding: 12px; }
+}
 
 /* ---------- petit écran : une page à la fois (version complète prévue plus tard) ---------- */
 @media (max-width: 900px) {

@@ -1,5 +1,6 @@
-import type { MouseEvent, ReactNode } from "react";
-import type { Entite } from "../../core/types";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { Entite, Texte } from "../../core/types";
+import { fragmentReserve, texteFragment, versFragments } from "../../core/vue";
 import { routeVersHash, useCarnet } from "../contexte";
 
 /** Lien vers une page du carnet : coup de pinceau du pigment du type sous le mot. */
@@ -19,8 +20,25 @@ export function LienCarnet({ entite, children, secret }: { entite: Entite; child
 
 const RENVOI_EN_LIGNE = /\[\[([^\]|]+)\|([^\]]+)\]\]/g;
 
-/** Texte avec renvois en ligne : « [[odile-varenne|Odile]] » devient un lien vers la page. */
-export function TexteRiche({ texte }: { texte: string }) {
+/** Paragraphe : les morceaux réservés au MJ sont à la garance (en version joueurs, ils n'arrivent pas jusqu'ici). */
+export function TexteRiche({ texte }: { texte: Texte }) {
+  return (
+    <>
+      {versFragments(texte).map((f, i) =>
+        fragmentReserve(f) ? (
+          <span key={i} className="frag-mj">
+            <AvecRenvois texte={texteFragment(f)} />
+          </span>
+        ) : (
+          <AvecRenvois key={i} texte={texteFragment(f)} />
+        ),
+      )}
+    </>
+  );
+}
+
+/** Renvois en ligne : « [[odile-varenne|Odile]] » devient un lien vers la page. */
+function AvecRenvois({ texte }: { texte: string }) {
   const { entites } = useCarnet();
   const morceaux: ReactNode[] = [];
   let dernier = 0;
@@ -52,7 +70,7 @@ export function Vignette({ entite, taille = 46 }: { entite: Entite; taille?: num
     .map((m) => m[0])
     .join("");
   return (
-    <span className={`vign ${entite.type}`} style={{ width: taille, height: taille }} aria-hidden="true">
+    <span className={`vign ${entite.type}`} style={{ "--taille": `${taille}px` } as CSSProperties} aria-hidden="true">
       {initiales}
     </span>
   );

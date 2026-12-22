@@ -1,9 +1,10 @@
 import { renvoisDe, type RenvoiLu } from "../../core/monde";
 import type { Entite, TypeEntite } from "../../core/types";
+import { pageReservee } from "../../core/vue";
 import { Carnet, Fil } from "../composants/Carnet";
 import { TexteRiche } from "../composants/Liens";
 import { CaseVide, Renvoi } from "../composants/Renvoi";
-import { useCarnet } from "../contexte";
+import { routeVersHash, useCarnet } from "../contexte";
 
 /** Titre des groupes de renvois, par type de la page visée. */
 const GROUPES: Record<TypeEntite, string> = {
@@ -20,10 +21,10 @@ const ORDRE: TypeEntite[] = ["lieu", "faction", "pnj", "objet", "donjon", "renco
 
 /** Page d'une entité : texte à gauche, renvois et cases vides à droite. */
 export function PageEntite({ entite }: { entite: Entite }) {
-  const { entites, liens, cases, aller } = useCarnet();
+  const { entites, liens, cases, vue, aller } = useCarnet();
   const renvois = renvoisDe(entite.id, liens, entites);
-  const secrets = renvois.filter((r) => r.lien.mjSeul);
-  const visibles = renvois.filter((r) => !r.lien.mjSeul);
+  const secrets = renvois.filter((r) => r.lien.mjSeul && r.lien.nature === "secret");
+  const visibles = renvois.filter((r) => !secrets.includes(r));
   const sesCases = cases.filter((c) => c.surEntite === entite.id);
   // Le lieu parent sert au fil d'Ariane.
   const parent = visibles.find((r) => r.autre.type === "lieu" && ["vit-a", "se-trouve-a"].includes(r.lien.nature))?.autre;
@@ -45,6 +46,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
       <div className="entete-page">
         <div className="entete-txt">
           <h1 className={`lave ${entite.type}`}>{entite.nom}</h1>
+          {pageReservee(entite) && <span className="etat mj">Page réservée au MJ</span>}
           {d.resume && (
             <div className="sous">
               <TexteRiche texte={d.resume} />
@@ -81,16 +83,18 @@ export function PageEntite({ entite }: { entite: Entite }) {
       {d.faits && d.faits.length > 0 && (
         <dl className="faits">
           {d.faits.map((f) => (
-            <div key={f.libelle} className={f.mjSeul ? "mj-seul fait-mj" : undefined}>
+            <div key={f.libelle} className={f.mjSeul ? "fait-mj" : undefined}>
               <dt>{f.libelle}</dt>
               <dd>{f.valeur}</dd>
             </div>
           ))}
         </dl>
       )}
-      <p className="origine">
-        Écrite à la séance {entite.creeSeance}, graine {entite.graine}
-      </p>
+      {vue === "mj" && (
+        <p className="origine">
+          Écrite à la séance {entite.creeSeance}, graine {entite.graine}
+        </p>
+      )}
     </>
   );
 
@@ -103,7 +107,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
           <Groupe key={t} titre={GROUPES[t]} renvois={l} />
         ))}
         {secrets.length > 0 && (
-          <div className="mj-seul">
+          <div>
             <div className="groupe">Secret, visible du MJ seul</div>
             {secrets.map((r) => (
               <Renvoi key={r.lien.id} renvoi={r} />
@@ -145,7 +149,7 @@ function Groupe({ titre, renvois }: { titre: string; renvois: RenvoiLu[] }) {
 }
 
 function LienFil({ e }: { e: Entite }) {
-  return <a href={`#/page/${e.id}`}>{e.nom}</a>;
+  return <a href={routeVersHash({ ecran: "page", id: e.id })}>{e.nom}</a>;
 }
 
 function DetailAmelioration({ e }: { e: Entite }) {

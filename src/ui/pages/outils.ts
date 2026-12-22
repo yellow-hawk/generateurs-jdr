@@ -1,4 +1,5 @@
 import type { Entite } from "../../core/types";
+import { texteFragment, versFragments } from "../../core/vue";
 
 /** Texte sans les renvois en ligne : « [[id|Odile]] » devient « Odile ». */
 export function texteBrut(t: string): string {
@@ -7,7 +8,7 @@ export function texteBrut(t: string): string {
 
 /** Première phrase du résumé, pour les listes. */
 export function accroche(e: Entite): string {
-  const r = e.donnees.resume ? texteBrut(e.donnees.resume) : "";
+  const r = e.donnees.resume ? texteBrut(versFragments(e.donnees.resume).map(texteFragment).join("")) : "";
   return r.split(/(?<=\.)\s/)[0]?.replace(/\.$/, "") ?? "";
 }
 

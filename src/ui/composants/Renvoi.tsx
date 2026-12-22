@@ -8,21 +8,26 @@ import { Vignette } from "./Liens";
 export function Renvoi({ renvoi }: { renvoi: RenvoiLu }) {
   const { aller } = useCarnet();
   const { autre, relation, lien } = renvoi;
-  const classe = lien.mjSeul ? "rv mj mj-seul" : `rv ${autre.type}`;
+  // Un lien réservé au MJ qui n'est pas un secret garde sa ligne normale, avec la relation à la garance.
+  const secret = lien.mjSeul && lien.nature === "secret";
+  const classe = secret ? "rv mj" : `rv ${autre.type}${lien.mjSeul ? " reserve" : ""}`;
   // Pour un secret, le nom est le secret lui-même ; la page visée sert de cible.
-  const nom = lien.mjSeul ? relation : autre.nom;
-  const rel = lien.mjSeul ? (lien.detail ?? autre.nom) : relation;
+  const nom = secret ? relation : autre.nom;
+  const rel = secret ? (lien.detail ?? autre.nom) : relation;
   return (
     <div className={classe}>
       <span className="bande" aria-hidden="true" />
       <div>
-        <div className="rel">{rel}</div>
+        <div className="rel">
+          {lien.mjSeul && !secret && "MJ : "}
+          {rel}
+        </div>
         <div className="nom">{nom}</div>
-        {!lien.mjSeul && lien.detail && <div className="quoi">{lien.detail}</div>}
+        {!secret && lien.detail && <div className="quoi">{lien.detail}</div>}
       </div>
-      {autre.type === "pnj" && !lien.mjSeul && <Vignette entite={autre} />}
+      {autre.type === "pnj" && !secret && <Vignette entite={autre} />}
       <button type="button" className="aller" onClick={() => aller({ ecran: "page", id: autre.id })}>
-        {lien.mjSeul ? `Ouvrir ${autre.nom}` : "Ouvrir"}
+        {secret ? `Ouvrir ${autre.nom}` : "Ouvrir"}
       </button>
     </div>
   );
@@ -34,10 +39,13 @@ export function CaseVide({ c, contexte }: { c: TCaseVide; contexte?: string }) {
   const [occupe, setOccupe] = useState(false);
   const touche = TYPES_AFFICHAGE[c.type].touche;
   return (
-    <div className={`rv vide ${c.type}`}>
+    <div className={`rv vide ${c.type}${c.mjSeul ? " reserve" : ""}`}>
       <span className="bande" aria-hidden="true" />
       <div>
-        <div className="rel">{contexte ?? c.raison}</div>
+        <div className="rel">
+          {c.mjSeul && "MJ : "}
+          {contexte ?? c.raison}
+        </div>
         <div className="nom">{c.libelle}</div>
       </div>
       <button

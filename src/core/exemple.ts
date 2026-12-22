@@ -2,10 +2,13 @@
 // Il sert à voir le carnet rempli ; on peut le remplacer en important une sauvegarde.
 import { sousGraine } from "./alea";
 import type { BaseCarnet } from "./stockage";
-import type { CaseVide, DonneesEntite, Entite, Lien, Monde, SauvegardeMonde, TypeEntite } from "./types";
+import type { CaseVide, DonneesEntite, Entite, Fragment, Lien, Monde, SauvegardeMonde, TypeEntite } from "./types";
 
 export const ID_MONDE_EXEMPLE = "marche-des-brulis";
 const GRAINE = "BRULIS-0417";
+
+/** Morceau de texte réservé au MJ. */
+const mj = (texte: string): Fragment => ({ texte, mjSeul: true });
 
 export function construireExemple(): SauvegardeMonde {
   const M = ID_MONDE_EXEMPLE;
@@ -14,15 +17,15 @@ export function construireExemple(): SauvegardeMonde {
   const cases: CaseVide[] = [];
   let folio = 10;
 
-  const page = (id: string, type: TypeEntite, nom: string, donnees: DonneesEntite, creeSeance = 1): void => {
-    entites.push({ id, mondeId: M, type, nom, donnees, creeSeance, graine: sousGraine(GRAINE, `${type}/${id}`), folio });
+  const page = (id: string, type: TypeEntite, nom: string, donnees: DonneesEntite, creeSeance = 1, extra: Partial<Entite> = {}): void => {
+    entites.push({ id, mondeId: M, type, nom, donnees, creeSeance, graine: sousGraine(GRAINE, `${type}/${id}`), folio, ...extra });
     folio += 2;
   };
   const lien = (de: string, vers: string, nature: string, libelle: string, libelleInverse?: string, extra: Partial<Lien> = {}): void => {
     liens.push({ id: `l${liens.length + 1}`, mondeId: M, de, vers, nature, libelle, libelleInverse, ...extra });
   };
-  const caseVide = (surEntite: string, type: TypeEntite, libelle: string, raison: string, natureLien: string): void => {
-    cases.push({ id: `c${cases.length + 1}`, mondeId: M, surEntite, type, libelle, raison, natureLien });
+  const caseVide = (surEntite: string, type: TypeEntite, libelle: string, raison: string, natureLien: string, extra: Partial<CaseVide> = {}): void => {
+    cases.push({ id: `c${cases.length + 1}`, mondeId: M, surEntite, type, libelle, raison, natureLien, ...extra });
   };
 
   // --- Lieux
@@ -30,7 +33,7 @@ export function construireExemple(): SauvegardeMonde {
     resume: "Bourg de passeurs sur la Sève, au pied du [[bois-vieille-coupe|Bois de Vieille-Coupe]].",
     texte: [
       "Trois cents âmes, un bac, deux tavernes et un péage tenu par la [[compagnie-charbon|Compagnie du Charbon]]. Tout le bois des coupes passe par le quai avant de descendre la Sève.",
-      "On y parle bas et on paie comptant. Les bûcherons y dépensent leur paie et ce qu'ils ont volé sur les coupes.",
+      ["On y parle bas et on paie comptant. Les bûcherons y dépensent leur paie", mj(" et ce qu'ils ont volé sur les coupes"), "."],
     ],
     faits: [
       { libelle: "Taille", valeur: "bourg, 300 habitants" },
@@ -40,12 +43,15 @@ export function construireExemple(): SauvegardeMonde {
   });
   page("auberge-bac", "lieu", "Auberge du Bac", {
     resume: "Auberge au bout du quai, tenue par [[odile-varenne|Odile Varenne]].",
-    texte: ["Salle chaude, soupe de poisson, chambres à 5 pa. La cave est plus grande que la maison."],
+    texte: [["Salle chaude, soupe de poisson, chambres à 5 pa.", mj(" La cave est plus grande que la maison.")]],
   });
   page("la-gaffe", "lieu", "La Gaffe, taverne du quai", {
     resume: "Taverne de bateliers au quai du Bac, à [[gue-sombre|Gué-Sombre]].",
     texte: [
-      "Salle basse qui sent la vase, bancs collés aux murs. Les bateliers y jouent aux osselets. [[bastien-lorge|Bastien Lorge]], le patron, achète tout ce qu'on lui pose sur le comptoir.",
+      [
+        "Salle basse qui sent la vase, bancs collés aux murs. Les bateliers y jouent aux osselets. Le patron est [[bastien-lorge|Bastien Lorge]].",
+        mj(" Il achète tout ce qu'on lui pose sur le comptoir."),
+      ],
     ],
   }, 7);
   page("les-ecorces", "lieu", "Les Écorces", {
@@ -59,52 +65,55 @@ export function construireExemple(): SauvegardeMonde {
   page("compagnie-charbon", "faction", "Compagnie du Charbon", {
     resume: "Guilde des charbonniers, maîtresse des coupes et du péage.",
     texte: [
-      "Elle brûle la lande tous les quarante ans pour faire repousser le bois, et vend des cartes de la Marche qui mentent là où ça l'arrange.",
+      ["Elle brûle la lande tous les quarante ans pour faire repousser le bois, et vend des cartes de la Marche", mj(" qui mentent là où ça l'arrange"), "."],
     ],
     faits: [
-      { libelle: "Ce qu'elle veut", valeur: "rouvrir la Charbonnière de la Combe" },
+      { libelle: "Ce qu'elle veut", valeur: "rouvrir la Charbonnière de la Combe", mjSeul: true },
       { libelle: "Ce qu'elle cache", valeur: "la Charbonnière n'a jamais été fermée", mjSeul: true },
     ],
   });
 
   // --- PNJ
   page("odile-varenne", "pnj", "Odile Varenne", {
-    resume: "Humaine, 46 ans. Receleuse, tient l'[[auberge-bac|Auberge du Bac]] à [[gue-sombre|Gué-Sombre]].",
+    resume: ["Humaine, 46 ans.", mj(" Receleuse."), " Tient l'[[auberge-bac|Auberge du Bac]] à [[gue-sombre|Gué-Sombre]]."],
     texte: [
-      "Ancienne contrebandière de bois, elle rachète ce que les bûcherons volent sur les coupes de la [[compagnie-charbon|Compagnie du Charbon]] et le revend de l'autre côté de la Sève. Parle peu, sert à boire sans qu'on demande, ne quitte jamais son trousseau de clés.",
-      "Elle cache dans sa cave la [[hache-vieille-coupe|Hache de Vieille-Coupe]], sortie de la [[charbonniere-combe|Charbonnière de la Combe]].",
+      [
+        mj("Ancienne contrebandière de bois, elle rachète ce que les bûcherons volent sur les coupes de la [[compagnie-charbon|Compagnie du Charbon]] et le revend de l'autre côté de la Sève. "),
+        "Parle peu, sert à boire sans qu'on demande, ne quitte jamais son trousseau de clés.",
+      ],
+      mj("Elle cache dans sa cave la [[hache-vieille-coupe|Hache de Vieille-Coupe]], sortie de la [[charbonniere-combe|Charbonnière de la Combe]]."),
     ],
     faits: [
-      { libelle: "Profil", valeur: "humanoïde de taille M (humaine), neutre" },
-      { libelle: "CA", valeur: "12 (armure de cuir)" },
-      { libelle: "PV", valeur: "27 (6d8)" },
-      { libelle: "Vitesse", valeur: "9 m" },
-      { libelle: "FP", valeur: "1 (200 PX)" },
+      { libelle: "Profil", valeur: "humanoïde de taille M (humaine), neutre", mjSeul: true },
+      { libelle: "CA", valeur: "12 (armure de cuir)", mjSeul: true },
+      { libelle: "PV", valeur: "27 (6d8)", mjSeul: true },
+      { libelle: "Vitesse", valeur: "9 m", mjSeul: true },
+      { libelle: "FP", valeur: "1 (200 PX)", mjSeul: true },
       { libelle: "Ce qu'elle veut", valeur: "partir avant que la Compagnie ne trouve la galerie", mjSeul: true },
     ],
   });
   page("frewin", "pnj", "Fréwin le passeur", {
     resume: "Humain, 31 ans. Passeur du bac de [[gue-sombre|Gué-Sombre]].",
-    texte: ["Chapeau de paille, toujours trempé jusqu'aux genoux. Doit de l'argent à tout le quai."],
+    texte: [["Chapeau de paille, toujours trempé jusqu'aux genoux.", mj(" Doit de l'argent à tout le quai.")]],
   });
   page("bastien-lorge", "pnj", "Bastien Lorge", {
     resume: "Humain, 52 ans. Patron de [[la-gaffe|La Gaffe]].",
-    texte: ["Nez cassé, torchon sur l'épaule, un cure-dent qui ne bouge jamais. Bandit (FP 1/8)."],
+    texte: [["Nez cassé, torchon sur l'épaule, un cure-dent qui ne bouge jamais.", mj(" Bandit (FP 1/8).")]],
   }, 7);
   page("nissa-galet", "pnj", "Nissa Galet", {
-    resume: "Svirfnebline, marchande ambulante. Alternative de la séance 7.",
+    resume: ["Svirfnebline, marchande ambulante.", mj(" Alternative de la séance 7.")],
   }, 7);
 
   // --- Donjon, objets
   page("charbonniere-combe", "donjon", "Charbonnière de la Combe", {
-    resume: "Mine de charbon de bois, officiellement fermée.",
-    texte: ["Cinq salles, de l'entrée gardée au puits effondré du fond. Le plan arrive au lot D3."],
+    resume: ["Mine de charbon de bois, ", mj("officiellement "), "fermée."],
+    texte: [mj("Cinq salles, de l'entrée gardée au puits effondré du fond. Le plan arrive au lot D3.")],
   });
   page("hache-vieille-coupe", "objet", "Hache de Vieille-Coupe", {
     resume: "Hache d'armes +1, peu commune.",
-  });
+  }, 1, { mjSeul: true });
   page("hippogriffe", "objet", "Hippogriffe dressé, aux Écorces", {
-    resume: "Rumeur créée par l'alternative de la séance 7.",
+    resume: ["Rumeur", mj(" créée par l'alternative de la séance 7"), "."],
   }, 7);
 
   // --- Cartes (le dessin arrive au lot D3 ; ici, seulement ce qu'elles cachent)
@@ -117,14 +126,14 @@ export function construireExemple(): SauvegardeMonde {
     ],
   });
   page("carte-compagnie", "carte", "Carte de la Compagnie du Charbon", {
-    resume: "Gravée, coloriée à la main, vendue 5 pa. Elle ment là où ça arrange la Compagnie.",
+    resume: ["Gravée, coloriée à la main, vendue 5 pa.", mj(" Elle ment là où ça arrange la Compagnie.")],
     cache: [
       ["Route « sûre »", "coupe deux ravins"],
       ["Charbonnière « fermée »", "occupée"],
     ],
   });
   page("carte-plan", "carte", "Plan de la Charbonnière", {
-    resume: "Relevé au pas, salles numérotées de l'entrée vers le fond. Plus de couches de lavis, plus de danger.",
+    resume: ["Relevé au pas, salles numérotées de l'entrée vers le fond.", mj(" Plus de couches de lavis, plus de danger.")],
     cache: [
       ["Porte secrète", "Investigation DD 15"],
       ["Occupants", "4 kobolds, chef ailé, 2 drakes"],
@@ -133,7 +142,7 @@ export function construireExemple(): SauvegardeMonde {
 
   // --- Améliorations (ce qui a bloqué en séance)
   const amel = (id: string, phrase: string, d: Record<string, unknown>, seance: number): void =>
-    page(id, "amelioration", phrase, { phrase, ...d }, seance);
+    page(id, "amelioration", phrase, { phrase, ...d }, seance, { mjSeul: true });
   amel("amel-montures", "un marchand gnome des profondeurs qui vend des montures volantes",
     { date: "21/12/2026", heure: "21 h 40", bloque: "pas de catalogue de montures volantes", utilise: "rumeur d'un hippogriffe dressé à vendre aux Écorces", statut: "a-traiter" }, 7);
   amel("amel-bateau", "le barde veut louer un bateau pour descendre la Sève",
@@ -144,39 +153,39 @@ export function construireExemple(): SauvegardeMonde {
     { date: "07/12/2026", bloque: "les cartes ne pouvaient pas mentir", ajoute: "erreurs volontaires sur les cartes de faction, visibles en version MJ", statut: "fait" }, 5);
 
   // --- Renvois
-  lien("odile-varenne", "gue-sombre", "vit-a", "tient l'Auberge du Bac", "receleuse, tient l'Auberge du Bac");
+  lien("odile-varenne", "gue-sombre", "vit-a", "tient l'Auberge du Bac", "tient l'Auberge du Bac");
   lien("odile-varenne", "auberge-bac", "tient", "sa maison et son commerce", "tenue par elle");
   lien("auberge-bac", "gue-sombre", "se-trouve-a", "au bout du quai", "au bout du quai");
   lien("la-gaffe", "gue-sombre", "se-trouve-a", "au quai du Bac", "au quai du Bac (créée à la séance 7)");
-  lien("odile-varenne", "compagnie-charbon", "ennemi", "vole ses coupes, la Compagnie la soupçonne", "soupçonne la receleuse de l'auberge");
-  lien("frewin", "odile-varenne", "dette", "doit 40 po à Odile", "lui doit 40 po, fait passer la marchandise");
-  lien("bastien-lorge", "odile-varenne", "commerce", "revend le bois volé à Odile", "lui revend le bois volé (créé à la séance 7)");
+  lien("odile-varenne", "compagnie-charbon", "ennemi", "vole ses coupes, la Compagnie la soupçonne", "soupçonne la receleuse de l'auberge", { mjSeul: true });
+  lien("frewin", "odile-varenne", "dette", "doit 40 po à Odile", "lui doit 40 po, fait passer la marchandise", { mjSeul: true });
+  lien("bastien-lorge", "odile-varenne", "commerce", "revend le bois volé à Odile", "lui revend le bois volé (créé à la séance 7)", { mjSeul: true });
   lien("bastien-lorge", "la-gaffe", "tient", "patron", "le patron");
-  lien("bastien-lorge", "compagnie-charbon", "paie", "paie le péage, à contrecœur", "touche son péage");
+  lien("bastien-lorge", "compagnie-charbon", "paie", "paie le péage, à contrecœur", "touche son péage", { mjSeul: true });
   lien("frewin", "gue-sombre", "vit-a", "passeur du bac", "passeur du bac");
-  lien("odile-varenne", "hache-vieille-coupe", "possede", "cachée dans la cave", "cachée dans la cave d'Odile");
-  lien("hache-vieille-coupe", "charbonniere-combe", "vient-de", "sortie de la mine", "d'où sort la hache");
+  lien("odile-varenne", "hache-vieille-coupe", "possede", "cachée dans la cave", "cachée dans la cave d'Odile", { mjSeul: true });
+  lien("hache-vieille-coupe", "charbonniere-combe", "vient-de", "sortie de la mine", "d'où sort la hache", { mjSeul: true });
   lien("odile-varenne", "charbonniere-combe", "secret", "Une galerie relie sa cave à la Charbonnière", "Une galerie mène à la cave d'Odile",
     { mjSeul: true, detail: "Perspicacité DD 14 pour voir qu'elle ment" });
-  lien("compagnie-charbon", "charbonniere-combe", "controle", "dit l'avoir fermée", "officiellement fermée par la Compagnie");
+  lien("compagnie-charbon", "charbonniere-combe", "controle", "a fermé la mine", "fermée par la Compagnie");
   lien("gue-sombre", "bois-vieille-coupe", "voisin", "au pied du bois", "au-dessus du bourg");
   lien("les-ecorces", "gue-sombre", "voisin", "de l'autre côté de la Sève", "de l'autre côté de la Sève");
   lien("nissa-galet", "gue-sombre", "vit-a", "de passage", "marchande de passage (séance 7)");
   lien("hippogriffe", "les-ecorces", "se-trouve-a", "à vendre, dit-on", "un hippogriffe dressé à vendre, dit-on");
   lien("carte-releve", "gue-sombre", "represente", "couvre le bourg et la route", "relevé d'exploration");
   lien("carte-compagnie", "compagnie-charbon", "vendue-par", "vendue 5 pa", "carte vendue par la guilde");
-  lien("carte-plan", "charbonniere-combe", "represente", "plan des 5 salles", "plan des salles");
+  lien("carte-plan", "charbonniere-combe", "represente", "plan des salles", "plan des salles");
   lien("amel-montures", "nissa-galet", "alternative", "alternative utilisée à la table", "alternative de la séance 7");
   lien("amel-montures", "hippogriffe", "alternative", "rumeur créée par l'alternative", "créée par une alternative");
 
   // --- Cases vides (ce que les règles attendent)
   caseVide("gue-sombre", "pnj", "Un habitant croisé dans la rue", "le groupe est à Gué-Sombre", "habite");
   caseVide("gue-sombre", "lieu", "Une boutique, une auberge, un temple", "le groupe est à Gué-Sombre", "se-trouve-a");
-  caseVide("gue-sombre", "rencontre", "Rencontre sur la route du Gué", "adaptée au niveau 4, terrain lande", "sur-la-route");
-  caseVide("odile-varenne", "pnj", "Son acheteur, aux Écorces", "une receleuse a un acheteur de l'autre côté", "commerce");
-  caseVide("odile-varenne", "pnj", "Son homme de main", "sous-fifre pour une scène de combat", "emploie");
-  caseVide("bastien-lorge", "pnj", "Le secret de Bastien", "tout patron louche a quelque chose à cacher", "secret");
-  caseVide("charbonniere-combe", "rencontre", "Les occupants de la salle 1", "l'entrée d'une mine est gardée", "occupe");
+  caseVide("gue-sombre", "rencontre", "Rencontre sur la route du Gué", "adaptée au niveau 4, terrain lande", "sur-la-route", { mjSeul: true });
+  caseVide("odile-varenne", "pnj", "Son acheteur, aux Écorces", "une receleuse a un acheteur de l'autre côté", "commerce", { mjSeul: true });
+  caseVide("odile-varenne", "pnj", "Son homme de main", "sous-fifre pour une scène de combat", "emploie", { mjSeul: true });
+  caseVide("bastien-lorge", "pnj", "Le secret de Bastien", "tout patron louche a quelque chose à cacher", "secret", { mjSeul: true });
+  caseVide("charbonniere-combe", "rencontre", "Les occupants de la salle 1", "l'entrée d'une mine est gardée", "occupe", { mjSeul: true });
 
   const monde: Monde = {
     id: M,

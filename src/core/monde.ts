@@ -1,7 +1,8 @@
 // Opérations sur le monde : ouvrir une page, remplir une case vide, lire les renvois.
 import { sousGraine } from "./alea";
 import { type BaseCarnet, nouvelId } from "./stockage";
-import type { CaseVide, Entite, Lien, TypeEntite } from "./types";
+import type { Entite, Lien, TypeEntite } from "./types";
+import { pageReservee } from "./vue";
 
 /** Nombre de pages récentes gardées pour le sommaire. */
 const MAX_RECENTS = 6;
@@ -17,8 +18,16 @@ export async function ouvrirPage(db: BaseCarnet, mondeId: string, entiteId: stri
   });
 }
 
+interface Attache {
+  a: string;
+  nature: string;
+  libelle: string;
+  libelleInverse?: string;
+}
+
 /**
  * Crée une page vide du type demandé, éventuellement attachée à une page existante.
+ * Sa graine est un chemin stable : graine du parent / type / rang parmi les pages libres.
  * Les générateurs (lots D2 et suivants) rempliront ensuite ses données.
  */
 export async function creerPageVide(
@@ -26,51 +35,82 @@ export async function creerPageVide(
   mondeId: string,
   type: TypeEntite,
   nom: string,
-  attache?: { a: string; nature: string; libelle: string; libelleInverse?: string },
+  attache?: Attache,
 ): Promise<Entite> {
   return db.transaction("rw", [db.mondes, db.entites, db.liens], async () => {
-    const m = await db.mondes.get(mondeId);
-    if (!m) throw new Error(`Monde introuvable : ${mondeId}`);
-    const id = nouvelId(type);
-    const entite: Entite = {
-      id,
-      mondeId,
-      type,
-      nom,
-      donnees: { vide: true },
-      creeSeance: m.seanceEnCours,
-      graine: sousGraine(m.graine, `${type}/${id}`),
-      folio: m.prochainFolio,
-    };
-    await db.entites.add(entite);
-    await db.mondes.update(mondeId, { prochainFolio: m.prochainFolio + 2 });
-    if (attache) {
-      const lien: Lien = {
-        id: nouvelId("lien"),
-        mondeId,
-        de: attache.a,
-        vers: id,
-        nature: attache.nature,
-        libelle: attache.libelle,
-        libelleInverse: attache.libelleInverse,
-      };
-      await db.liens.add(lien);
-    }
-    return entite;
+    const parent = await graineParent(db, mondeId, attache?.a);
+    const prefixe = sousGraine(parent.graine, `${type}/libre-`);
+    const rangs = (await db.entites.where("mondeId").equals(mondeId).toArray())
+      .filter((e) => e.graine.startsWith(prefixe))
+      .map((e) => Number(e.graine.slice(prefixe.length)))
+      .filter(Number.isInteger);
+    const rang = Math.max(0, ...rangs) + 1;
+    return ajouterPage(db, mondeId, type, nom, `${prefixe}${rang}`, parent.mjSeul, attache);
   });
 }
 
-/** « Créer ici » : la case vide devient une page vide reliée, et la case disparaît. */
-export async function remplirCase(db: BaseCarnet, caseVide: CaseVide): Promise<Entite> {
+/**
+ * « Créer ici » : la case vide devient une page vide reliée, et la case disparaît.
+ * La case est relue dans la transaction : si elle a déjà servi, rien n'est créé (undefined).
+ */
+export async function remplirCase(db: BaseCarnet, caseId: string): Promise<Entite | undefined> {
   return db.transaction("rw", [db.mondes, db.entites, db.liens, db.cases], async () => {
-    const e = await creerPageVide(db, caseVide.mondeId, caseVide.type, caseVide.libelle, {
-      a: caseVide.surEntite,
-      nature: caseVide.natureLien,
-      libelle: caseVide.raison,
+    const c = await db.cases.get(caseId);
+    if (!c) return undefined;
+    await db.cases.delete(c.id);
+    const parent = await graineParent(db, c.mondeId, c.surEntite);
+    const graine = sousGraine(parent.graine, `${c.type}/case-${c.id}`);
+    return ajouterPage(db, c.mondeId, c.type, c.libelle, graine, parent.mjSeul || c.mjSeul === true, {
+      a: c.surEntite,
+      nature: c.natureLien,
+      libelle: c.raison,
     });
-    await db.cases.delete(caseVide.id);
-    return e;
   });
+}
+
+/** Graine d'où part le chemin de la nouvelle page : celle de la page parente, sinon celle du monde. */
+async function graineParent(db: BaseCarnet, mondeId: string, parentId?: string): Promise<{ graine: string; mjSeul: boolean }> {
+  if (parentId === undefined) {
+    const m = await db.mondes.get(mondeId);
+    if (!m) throw new Error(`Monde introuvable : ${mondeId}`);
+    return { graine: m.graine, mjSeul: false };
+  }
+  const p = await db.entites.get(parentId);
+  if (!p || p.mondeId !== mondeId) throw new Error(`Page introuvable : ${parentId}`);
+  return { graine: p.graine, mjSeul: pageReservee(p) };
+}
+
+/** Écrit la page et son lien. À appeler dans une transaction. */
+async function ajouterPage(
+  db: BaseCarnet,
+  mondeId: string,
+  type: TypeEntite,
+  nom: string,
+  graine: string,
+  mjSeul: boolean,
+  attache?: Attache,
+): Promise<Entite> {
+  const m = await db.mondes.get(mondeId);
+  if (!m) throw new Error(`Monde introuvable : ${mondeId}`);
+  const reserve = mjSeul ? { mjSeul: true } : {};
+  const entite: Entite = {
+    id: nouvelId(type),
+    mondeId,
+    type,
+    nom,
+    donnees: { vide: true },
+    creeSeance: m.seanceEnCours,
+    graine,
+    folio: m.prochainFolio,
+    ...reserve,
+  };
+  await db.entites.add(entite);
+  await db.mondes.update(mondeId, { prochainFolio: m.prochainFolio + 2 });
+  if (attache) {
+    const { a, ...reste } = attache;
+    await db.liens.add({ id: nouvelId("lien"), mondeId, de: a, vers: entite.id, ...reste, ...reserve });
+  }
+  return entite;
 }
 
 /** Un renvoi tel qu'il est lu depuis une page. */

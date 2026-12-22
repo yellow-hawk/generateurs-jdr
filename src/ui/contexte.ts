@@ -1,6 +1,7 @@
 // État partagé du carnet : le monde chargé, la page affichée, la version (joueurs ou MJ).
 import { createContext, useContext } from "react";
 import type { CaseVide, Entite, Lien, Monde } from "../core/types";
+import { filtrerPourVue, type ContenuMonde, type Vue } from "../core/vue";
 
 /** Écrans du carnet ; les 5 premiers correspondent aux marque-pages 1 à 5. */
 export type Route =
@@ -10,8 +11,7 @@ export type Route =
   | { ecran: "nouvelle" }
   | { ecran: "ameliorations" };
 
-export type Vue = "joueurs" | "mj";
-
+/** Les données sont déjà filtrées pour la vue : les pages peuvent tout afficher. */
 export interface EtatCarnet {
   monde: Monde;
   entites: Map<string, Entite>;
@@ -23,6 +23,14 @@ export interface EtatCarnet {
   basculerVue: () => void;
   /** Crée la page attendue par une case vide, puis l'ouvre. */
   creerIci: (c: CaseVide) => void;
+  /** Affiche un autre monde de la base (après un import). */
+  ouvrirMonde: (id: string) => void;
+}
+
+/** Données du carnet telles que la vue a le droit de les voir. */
+export function donneesPourVue(c: ContenuMonde, vue: Vue): Pick<EtatCarnet, "monde" | "entites" | "liens" | "cases" | "vue"> {
+  const f = filtrerPourVue(c, vue);
+  return { monde: f.monde, entites: new Map(f.entites.map((e) => [e.id, e])), liens: f.liens, cases: f.cases, vue };
 }
 
 export const CarnetContexte = createContext<EtatCarnet | null>(null);
@@ -45,9 +53,18 @@ export function routeVersHash(r: Route): string {
   }
 }
 
+/** Adresse mal encodée (« %E0 ») : ignorée, on retombe sur le sommaire. */
+function decoder(s: string): string | undefined {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return undefined;
+  }
+}
+
 export function hashVersRoute(h: string): Route {
   const [, ecran, id] = h.replace(/^#/, "").split("/");
-  const idDecode = id ? decodeURIComponent(id) : undefined;
+  const idDecode = id ? decoder(id) : undefined;
   if (ecran === "page" && idDecode) return { ecran: "page", id: idDecode };
   if (ecran === "cartes") return { ecran: "cartes", id: idDecode };
   if (ecran === "nouvelle" || ecran === "ameliorations") return { ecran };

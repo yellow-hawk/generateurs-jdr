@@ -2,11 +2,12 @@
 // et étiquettes à liseré. Le vrai dessin des trois types de carte arrive au lot D3.
 import { useMemo } from "react";
 import type { Entite } from "../../core/types";
+import type { Vue } from "../../core/vue";
 import { ellipse, Main, type Point } from "./plume";
 
 const ENCRE = "var(--encre)";
 
-export function Planche({ carte }: { carte: Entite }) {
+export function Planche({ carte, vue }: { carte: Entite; vue: Vue }) {
   // Même graine de carte, même dessin.
   const d = useMemo(() => dessiner(carte.graine), [carte.graine]);
   return (
@@ -33,8 +34,8 @@ export function Planche({ carte }: { carte: Entite }) {
         ))}
       </g>
       {/* danger : 5 couches de lavis superposées (décision 2026-12-22) */}
-      <g className="mj-seul">
-        {d.danger.map((p, i) => (
+      <g>
+        {vue === "mj" && d.danger.map((p, i) => (
           <path key={i} d={p} fill="var(--vessie)" fillOpacity={0.15} filter={d.f[i % 3]} style={{ mixBlendMode: "multiply" }} />
         ))}
       </g>
@@ -44,9 +45,11 @@ export function Planche({ carte }: { carte: Entite }) {
       <text className="etiquette main" x={70} y={120}>
         jamais vu ?
       </text>
-      <text className="etiquette mj-txt mj-seul" x={390} y={402}>
-        Fosse piégée, DD 13
-      </text>
+      {vue === "mj" && (
+        <text className="etiquette mj-txt" x={390} y={402}>
+          Fosse piégée, DD 13
+        </text>
+      )}
       <text className="etiquette note" x={310} y={536} textAnchor="middle">
         Planche d'essai : le dessin de cette carte arrive au lot D3
       </text>

@@ -15,6 +15,11 @@ export const TYPES_ENTITE = [
 
 export type TypeEntite = (typeof TYPES_ENTITE)[number];
 
+/** Morceau de texte. Accepte les renvois [[id|texte]] ; mjSeul le réserve à la version MJ. */
+export type Fragment = string | { texte: string; mjSeul?: boolean };
+/** Un paragraphe : un seul morceau, ou plusieurs mis bout à bout. */
+export type Texte = Fragment | Fragment[];
+
 /** Un fait affiché sur la page (« CA » : « 12 (armure de cuir) »). */
 export interface Fait {
   libelle: string;
@@ -28,10 +33,10 @@ export interface Fait {
  * y rangeront leurs propres champs ; le socle n'en lit que quelques-uns.
  */
 export interface DonneesEntite {
-  /** Une ligne sous le titre (« Humaine, 46 ans. Receleuse… »). Accepte les renvois [[id|texte]]. */
-  resume?: string;
-  /** Paragraphes. Accepte les renvois [[id|texte]]. */
-  texte?: string[];
+  /** Une ligne sous le titre (« Humaine, 46 ans. Receleuse… »). */
+  resume?: Texte;
+  /** Paragraphes. */
+  texte?: Texte[];
   faits?: Fait[];
   /** Vraie tant que la page a été créée depuis une case vide sans générateur. */
   vide?: boolean;
@@ -46,10 +51,12 @@ export interface Entite {
   donnees: DonneesEntite;
   /** Séance pendant laquelle la page a été écrite. */
   creeSeance: number;
-  /** Sous-graine propre à l'entité (même graine = même contenu généré). */
+  /** Sous-graine propre à l'entité (même graine = même contenu généré). Jamais de hasard ni de date dedans. */
   graine: string;
   /** Numéro de page dans le carnet. */
   folio: number;
+  /** Page entière réservée au MJ. */
+  mjSeul?: boolean;
 }
 
 export interface Lien {
@@ -72,6 +79,7 @@ export interface Lien {
 }
 
 export interface CaseVide {
+  /** Doit être stable (issu de la règle, pas tiré au hasard) : il entre dans la graine de la page créée. */
   id: string;
   mondeId: string;
   /** Entité sur laquelle la règle attend quelque chose. */
@@ -84,6 +92,8 @@ export interface CaseVide {
   raison: string;
   /** Nature du lien créé quand la case est remplie. */
   natureLien: string;
+  /** Case visible en version MJ seulement ; la page créée le sera aussi. */
+  mjSeul?: boolean;
 }
 
 export interface Monde {
