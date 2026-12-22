@@ -161,7 +161,8 @@ function SalleMj({ d, s, entite, choisir }: { d: Donjon; s: Salle; entite: Entit
     return `${x.numero}. ${x.nom}`;
   };
   const vue = d.explorees.includes(s.id);
-  const sorties = d.passages.filter((p) => p.de === s.id || p.vers === s.id);
+  // Les passages ordinaires d'abord : ils tiennent à plusieurs par ligne.
+  const sorties = d.passages.filter((p) => p.de === s.id || p.vers === s.id).sort((a, b) => Number(!!a.secret) - Number(!!b.secret));
   return (
     <>
       <div className="salle-tete">

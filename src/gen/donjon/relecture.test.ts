@@ -101,7 +101,7 @@ describe("écart 7 : textes", () => {
       ["sec, puis humide", /parfaitement sèche/, /humide|goutte|grasse/],
       ["on ne voit pas le plafond, puis on le voit", /n'éclaire plus ni le plafond/, /plafond|stalactite/],
       ["écho, puis pas d'écho", /Le bruit de vos pas revient/, /mange l'écho|ne font plus de bruit/],
-      ["air mort, puis souffle", /l'air ne bouge plus|souffle un air froid/, /souffle tiède|sans courant d'air.*se couche|\bvent\b/],
+      ["air mort, puis souffle", /l'air ne bouge plus|souffle un air froid/, /souffle tiède|sans courant d'air.*se couche|[ '’]vent[ ,.]/],
       ["poussière intacte, puis passage", /poussière n'a pas une trace/, /empreinte|chemin de ronde|poussière retombe|soulèvent un peu de poussière/],
       ["sol couvert, puis sol nu", /couvrent le sol|couvre le sol|en poussière\./, /sol est propre|a été balayé|dalle|croisent dans la poussière|empreinte de pied/],
       ["voûte basse, puis haut", /avancer courbé|voûte basse/, /trop haut|pend du plafond|posé contre le mur, écorcé/],

@@ -230,6 +230,8 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 .type[aria-pressed="true"] .rond { background: var(--encre); box-shadow: inset 0 0 0 3px var(--papier); }
 .type b { font-weight: 600; font-size: 16px; }
 .type .d { grid-column: 2; font-size: 13px; color: var(--brun); }
+.numeros-carte { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 20px; font-size: 14px; }
+.numeros-carte li { padding: 2px 0; break-inside: avoid; }
 .cache-liste { font-size: 14px; margin: 0; padding: 0; list-style: none; }
 .cache-liste li { padding: 5px 0; border-bottom: 1px solid var(--trait); display: flex; gap: 8px; align-items: baseline; }
 .cache-liste b { font-weight: 600; color: var(--garance); }
@@ -457,6 +459,7 @@ section[hidden] { display: none; }
 .simple li { padding: 2px 0; }
 .simple.butin { font-size: 14px; }
 .simple.butin li { padding: 5px 0; border-bottom: 1px solid var(--trait); }
+.sorties { display: flex; flex-wrap: wrap; column-gap: 12px; }
 .sorties li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .autre[aria-pressed="true"] { border: 1.5px solid var(--encre); font-weight: 600; }
 .lien-salle { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 2px; }

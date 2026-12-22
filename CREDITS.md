@@ -5,7 +5,7 @@ This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1
 
 Ce qui en vient :
 - 15 profils de PNJ (`src/gen/stats/profils.ts`) et les traits, tailles, vitesses et sens de 6 peuples (`src/gen/pnj/peuples.ts`) ;
-- 99 créatures (`src/gen/rencontre/bestiaire-srd521.json`, noms et textes français dans `bestiaire.ts`) ;
+- 113 créatures (`src/gen/rencontre/bestiaire-srd521.json`, noms et textes français dans `bestiaire.ts`) ;
 - 72 objets magiques (`src/gen/tresor/objets.ts`) : rareté, besoin d'un lien, effet résumé, valeur selon la rareté ;
 - la mécanique des pièges (`src/gen/rencontre/pieges.ts`) : déclencheur, DD, dégâts par palier de niveau ;
 - le budget de PX par personnage, par niveau et par difficulté (`src/gen/rencontre/budget.ts`).
@@ -28,12 +28,14 @@ Le PDF officiel n'a pas pu être ouvert pendant le développement. Les 15 profil
 
 `src/gen/stats/reference-srd521.json` en est extrait. L'initiative n'est donnée que par la seconde. Les traits des peuples n'ont été lus que dans la seconde.
 
-Les 99 créatures ont été extraites de la première transcription et comparées à la seconde : les nombres concordent. Une différence : la vitesse de vol de la nuée d'insectes, facultative dans l'une. Un test vérifie que chaque dé et chaque DD cité dans un texte français figure dans le texte d'origine. `bestiaire-srd521.json` et `objets-srd521.json` en sont extraits.
+Les 113 créatures ont été extraites de la première transcription et comparées à la seconde : les nombres concordent. Une différence : la vitesse de vol de la nuée d'insectes, facultative dans l'une. Le tertre errant n'a pas été repris : les deux transcriptions donnent une Discrétion différente (+3 et +2). Un test vérifie que chaque dé et chaque DD cité dans un texte français figure dans le texte d'origine. `bestiaire-srd521.json` et `objets-srd521.json` en sont extraits.
 
 La rareté des objets concorde entre les deux, sauf quatre que la seconde ne donne pas (bouclier, armures et armes à bonus). Lus dans une seule source : la mécanique des pièges et le budget de PX (dmdocs.vercel.app). La valeur des objets par rareté (100, 400, 4 000 po, la moitié pour ce qui se consomme) n'a pas pu être relue à la source.
 
 ## Tables du projet
-Écrites pour ce projet, sans recopier de livre : salles, bâtisseurs et occupants des donjons, peuplements, scènes de rencontre, signes avant-coureurs, provenance et montants des trésors, objets d'art, niveau d'apparition des raretés, noms de lieux, erreurs des cartes de guilde. Règle du projet aussi : aucune créature d'un FP supérieur au niveau du groupe, et deux créatures au plus par personnage.
+Écrites pour ce projet, sans recopier de livre : salles, bâtisseurs et occupants des donjons, peuplements, scènes de rencontre, signes avant-coureurs, ambiances et activités des salles, provenance et montants des trésors, niveau d'apparition des raretés, noms de lieux, erreurs des cartes de guilde. Règle du projet aussi : aucune créature d'un FP supérieur au niveau du groupe, et deux créatures au plus par personnage.
+
+Les pierres et les objets de valeur ont leurs propres listes et leurs propres prix (`src/gen/tresor/butin.ts`). Les paliers ne reprennent pas ceux des livres (10, 25, 50, 100, 250, 500 po...). Les paliers de raretés, les montants par niveau et le partage entre pièces et objets sont aussi des choix du projet : le SRD 5.2.1 ne donne pas de table de trésor. Ces tables ont été relues sans avoir les livres sous la main : la différence avec eux n'est donc contrôlée que pour les prix.
 
 ## Noms
 Les listes de noms ont été écrites pour ce projet. Aucun nom propre de roman, de jeu ou de film n'y a été repris volontairement.

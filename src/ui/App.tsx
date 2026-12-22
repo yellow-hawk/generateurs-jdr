@@ -135,9 +135,10 @@ export function App() {
   }, []);
 
   const creationEnCours = useRef(false);
-  /** Un seul geste d'écriture à la fois, puis un court repos. */
+  const repose = useRef(false);
+  /** Un seul geste d'écriture à la fois. Après une création, un court repos avant la suivante ; les autres gestes n'attendent pas. */
   const ecrire = useCallback((geste: () => Promise<unknown>, repos = REPOS_MS) => {
-    if (creationEnCours.current) return;
+    if (creationEnCours.current || (repos && repose.current)) return;
     creationEnCours.current = true;
     setAvis(undefined);
     void geste()
@@ -145,7 +146,12 @@ export function App() {
         if (!(e instanceof ContrainteImpossible)) console.error(e);
         setAvis(e instanceof ContrainteImpossible ? e.message : "Rien n'a été écrit : une erreur est survenue.");
       })
-      .finally(() => setTimeout(() => (creationEnCours.current = false), repos));
+      .finally(() => {
+        creationEnCours.current = false;
+        if (!repos) return;
+        repose.current = true;
+        setTimeout(() => (repose.current = false), repos);
+      });
   }, []);
   const ouvrir = useCallback((e: Entite | undefined) => e && aller({ ecran: "page", id: e.id }), [aller]);
   const creerIci = useCallback(

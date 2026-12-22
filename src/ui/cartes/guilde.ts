@@ -254,17 +254,18 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
   f.push(...mj, ...et.els.filter((e) => "c" in e && e.c === "garance"));
   const m = main("bandes");
   const bandes: El[] = [[0, 14, -38], [558, 2, 40], [0, 676, 38], [560, 688, -36]].map(([x, y, a]) => ({ k: "g", tourne: [a!, x! + 34, y! + 11], dans: [{ k: "lavis", d: m.lavis([[x!, y!], [x! + 34, y! - 1], [x! + 68, y!], [x! + 69, y! + 22], [x! + 34, y! + 23], [x!, y! + 22]], { jit: 1 }), c: "ocre", o: 0.42, f: "url(#lv2)" }] }));
-  // Les noms qui n'ont pas trouvé de place : un papillon épinglé à droite de la carte. Sur le côté, et non dessous :
-  // une feuille plus haute rapetisserait toutes les écritures à l'écran, une feuille plus large ne coûte rien.
+  // Les noms qui n'ont pas trouvé de place : un papillon à droite de la carte, en plein écran.
+  // Sur la page du carnet, où la feuille prend déjà toute la place, ils sont écrits en regard (PageCartes).
   const cote: El[] = [];
   let large = 0;
+  const lignesDe = (r: (typeof renvois)[number]) => `${r.n}.\u00a0${r.nom}${r.sous ? ` ${r.sous.join(" ")}` : ""}`;
   if (renvois.length) {
     const t = mini;
     const wCol = 176 * gros;
     const colonnes: { lignes: string[]; y: number }[][] = [[]];
     let y = 64;
-    for (const { n, nom, sous } of renvois) {
-      const lignes = couperLarge(`${n}.\u00a0${nom}${sous ? ` ${sous.join(" ")}` : ""}`, wCol - 14, t, "grav");
+    for (const r of renvois) {
+      const lignes = couperLarge(lignesDe(r), wCol - 14, t, "grav");
       const h = lignes.length * t * 1.18 + 7;
       if (y + h > H - 50) (colonnes.push([]), (y = 64));
       colonnes.at(-1)!.push({ lignes, y });
@@ -281,7 +282,7 @@ export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin
       }),
     );
   }
-  return { w: W + large, h: H, els: [{ k: "g", tourne: [-1.1, 310, 360], dans: f }, ...bandes, ...cote], etiquettes: et.posees, obstacles };
+  return { w: W, h: H, els: [{ k: "g", tourne: [-1.1, 310, 360], dans: f }, ...bandes], etiquettes: et.posees, obstacles, ...(large ? { renvois: { lignes: renvois.map(lignesDe), w: large, els: cote } } : {}) };
 }
 
 const rang = (g: string): number => ({ ville: 0, bourg: 1, hameau: 2 })[g] ?? 3;

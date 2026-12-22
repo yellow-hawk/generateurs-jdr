@@ -35,7 +35,12 @@ export interface Dessin {
   etiquettes: Etiquette[];
   /** Symboles et routes que les étiquettes doivent éviter. */
   obstacles: Boite[];
+  /** Noms remplacés par un numéro : en liste sur la page, sur un papillon à droite en plein écran. */
+  renvois?: { lignes: string[]; w: number; els: El[] };
 }
+
+/** Le dessin et son papillon, quand la carte est montrée seule. */
+export const avecPapillon = (d: Dessin): Dessin => (d.renvois ? { ...d, w: d.w + d.renvois.w, els: [...d.els, ...d.renvois.els] } : d);
 
 export const touche = (a: Boite, b: Boite, marge = 0): boolean => a.x0 < b.x1 + marge && b.x0 < a.x1 + marge && a.y0 < b.y1 + marge && b.y0 < a.y1 + marge;
 export const boite = (x: number, y: number, w: number, h: number): Boite => ({ x0: x, y0: y, x1: x + w, y1: y + h });

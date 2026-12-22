@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { CarteSvg } from "../cartes/CarteSvg";
-import type { Dessin } from "../cartes/toile";
+import { avecPapillon, type Dessin } from "../cartes/toile";
 
 /** La carte seule, version joueurs, sans aucun élément d'interface. Échap ou M pour sortir (géré par App). */
 export function PleinEcran({ dessiner, titre, fermer }: { dessiner: () => Dessin; titre: string; fermer: () => void }) {
@@ -21,7 +21,7 @@ export function PleinEcran({ dessiner, titre, fermer }: { dessiner: () => Dessin
   }, [fermer]);
   return (
     <div className="plein-ecran">
-      <CarteSvg dessin={dessiner()} titre={titre} boutons={false} />
+      <CarteSvg dessin={avecPapillon(dessiner())} titre={titre} boutons={false} />
     </div>
   );
 }

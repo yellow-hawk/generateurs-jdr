@@ -10,6 +10,22 @@ import { useEcranBas } from "../ecran";
 /** Le dessin est calculé ici, sous la garde : une carte en panne laisse le reste de la page. */
 const Dessinee = ({ dessiner, bas, titre, cle }: { dessiner: (bas?: boolean) => Dessin; bas: boolean; titre: string; cle: string }) => <CarteSvg dessin={dessiner(bas)} titre={titre} cle={cle} />;
 
+/** Les noms remplacés par un numéro, faute de place sur la feuille. */
+function Renvois({ dessiner, bas }: { dessiner: (bas?: boolean) => Dessin; bas: boolean }) {
+  const lignes = dessiner(bas).renvois?.lignes;
+  if (!lignes) return null;
+  return (
+    <>
+      <h3 className="espace">Numéros sur la carte</h3>
+      <ul className="numeros-carte">
+        {lignes.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** Cartes du monde : relevé d'exploration, carte de guilde, un plan par donjon. */
 export function PageCartes({ id }: { id?: string }) {
   const { monde, entites, vue, aller, basculerVue, cartes, montrer } = useCarnet();
@@ -82,6 +98,11 @@ export function PageCartes({ id }: { id?: string }) {
           {donjon ? "Salle par salle : " : "Page de la carte : "}
           <LienCarnet entite={(donjon ?? page)!} />
         </p>
+      )}
+      {active.dessiner && (
+        <Garde cle={active} vue={vue} quoi="carte">
+          <Renvois dessiner={active.dessiner} bas={bas} />
+        </Garde>
       )}
       {active.caches.length > 0 && (
         <>

@@ -15,7 +15,7 @@ import { PageCartes } from "../pages/PageCartes";
 import { PageEntite } from "../pages/PageEntite";
 import { PleinEcran } from "../composants/PleinEcran";
 import { cartesDe, type CarteDispo } from "./catalogue";
-import { touche, type Dessin, type El } from "./toile";
+import { avecPapillon, touche, type Dessin, type El } from "./toile";
 
 const rien = () => {};
 function ranger(c: ContenuMonde, id: string, type: "donjon" | "lieu", p: Redaction, graine: string): void {
@@ -61,7 +61,7 @@ const fautes = (d: Dessin): string[] => {
   d.etiquettes.forEach((a, i) => {
     for (const b of d.etiquettes.slice(i + 1)) if (touche(a, b)) out.push(`${a.texte} / ${b.texte}`);
     for (const o of d.obstacles) if (!o.souple && touche(a, o)) out.push(`${a.texte} sur un signe ou sur l'eau`);
-    if (a.x0 < 0 || a.y0 < 0 || a.x1 > d.w || a.y1 > d.h) out.push(`${a.texte} sort de la feuille`);
+    if (a.x0 < 0 || a.y0 < 0 || a.x1 > avecPapillon(d).w || a.y1 > d.h) out.push(`${a.texte} sort de la feuille`);
   });
   return [...new Set(out)];
 };
