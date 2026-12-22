@@ -7,7 +7,7 @@ export const RANGS = ["pauvre", "modeste", "aise", "notable"] as const;
 export type Rang = (typeof RANGS)[number];
 export const STATUTS = ["passage", "ancien", "cache", "retenu"] as const;
 export type Statut = (typeof STATUTS)[number];
-export const PEUPLES = ["humain", "nain", "elfe", "halfelin", "gnome", "demi-orc"] as const;
+export const PEUPLES = ["humain", "nain", "elfe", "halfelin", "gnome", "orc"] as const;
 export type IdPeuple = (typeof PEUPLES)[number];
 
 /** Éléments qu'on peut tirer à nouveau sans toucher aux autres. */
@@ -88,19 +88,28 @@ export interface Apparence {
 export const CARACS = ["for", "dex", "con", "int", "sag", "cha"] as const;
 export type Carac = (typeof CARACS)[number];
 
-/** Bloc de stats 5e tel qu'il est affiché. */
+/** Bloc de stats 5e (règles 2024) tel qu'il est affiché. */
 export interface BlocStats {
+  /** 2 : format 2024. Les blocs d'avant n'avaient pas ce champ (voir gen/stats/ancien.ts). */
+  version: 2;
   profil: string;
   /** « Humanoïde de taille M (humaine), neutre ». */
   nature: string;
   ca: { valeur: number; detail?: string };
+  /** Bonus d'initiative ; sa valeur fixe est 10 de plus. */
+  initiative: number;
   pv: { moyenne: number; des: { nombre: number; faces: number; bonus: number } };
   /** Vitesse au sol, en mètres. */
   vitesse: number;
+  escalade?: number;
   caracs: Record<Carac, number>;
+  /** Bonus de sauvegarde, maîtrisée ou non. */
+  sauvegardes: Record<Carac, number>;
   maitrise: number;
-  sauvegardes: { nom: string; bonus: number }[];
   competences: { nom: string; bonus: number }[];
+  equipement: string[];
+  /** États auxquels il est immunisé. */
+  immunites: string[];
   sens: string[];
   perceptionPassive: number;
   langues: string[];
@@ -109,6 +118,7 @@ export interface BlocStats {
   px: number;
   traits: { nom: string; texte: string }[];
   actions: { nom: string; texte: string }[];
+  actionsBonus: { nom: string; texte: string }[];
   reactions: { nom: string; texte: string }[];
 }
 

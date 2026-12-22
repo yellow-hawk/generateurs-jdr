@@ -39,7 +39,7 @@ export function commenceParVoyelle(texte: string): boolean {
 /** Nom court et article d'une page : « La Gaffe, taverne du quai » donne « La Gaffe ». */
 export function citer(e: Page): NomCite {
   const texte = e.type === "amelioration" ? `« ${e.nom} »` : e.nom.split(",")[0]!.trim();
-  if (e.type === "pnj") return /^h/i.test(texte) ? { texte, hMuet: !["nain", "gnome", "demi-orc"].includes(e.donnees?.pnj?.peuple ?? "humain") } : { texte };
+  if (e.type === "pnj") return /^h/i.test(texte) ? { texte, hMuet: !["nain", "gnome", "orc"].includes(e.donnees?.pnj?.peuple ?? "humain") } : { texte };
   if (e.type === "amelioration") return { texte };
   const pluriel = /^Les\s+(.+)$/.exec(texte);
   if (pluriel) return { texte: pluriel[1]!, article: "les" };

@@ -29,7 +29,7 @@ export const MANIERES: readonly Maniere[] = [
   { id: "troisieme", texte: "Parle des absents comme s'ils pouvaient entendre.", attitudes: ["mefiante", "indifferente"], themes: ["perte", "seul"] },
   { id: "precis", texte: "Corrige les mots des autres, sans méchanceté.", familles: ["ecrit", "temple", "soin", "autorite"], themes: ["savoir"] },
   { id: "vieux-mots", texte: "Emploie des mots que seuls les anciens comprennent.", age: [55, 80] },
-  { id: "peuple", texte: "Compte et jure dans sa langue maternelle.", peuples: ["nain", "elfe", "gnome", "halfelin", "demi-orc"] },
+  { id: "peuple", texte: "Compte et jure dans sa langue maternelle.", peuples: ["nain", "elfe", "gnome", "halfelin", "orc"] },
   { id: "metier", texte: "Ramène chaque sujet à son métier.", themes: ["metier"], attitudes: ["amicale", "indifferente"] },
   { id: "sec", texte: "Répond en trois mots, puis retourne à son travail.", attitudes: ["hostile", "mefiante", "indifferente"], themes: ["seul", "perte"] },
   { id: "meteo", texte: "Parle du temps qu'il fait jusqu'à ce qu'on lui pose une vraie question.", attitudes: ["amicale", "indifferente"], familles: ["terre", "eau", "bois", "route"] },

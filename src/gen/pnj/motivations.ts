@@ -60,7 +60,7 @@ export const MOTIVATIONS: readonly Motivation[] = [
   // Gens
   { id: "p-du", cible: "pnj", themes: ["argent", "metier"], texte: "récupérer ce que {X} lui doit", lien: ["attend son dû", "attend son dû"] },
   { id: "p-place", cible: "pnj", age: [18, 55], themes: ["argent", "metier"], attitudes: ["mefiante", "hostile", "indifferente"], texte: "prendre la place {de X}, sans en avoir l'air", lien: ["envie sa place", "envie sa place"] },
-  { id: "p-pardon", cible: "pnj", themes: ["honte", "guerre", "route"], texte: "se faire pardonner un vieux tort {de X}", lien: ["a un tort à réparer", "a un tort à réparer"] },
+  { id: "p-pardon", cible: "pnj", themes: ["honte", "guerre", "route"], texte: "obtenir le pardon {de X} pour un vieux tort", lien: ["a un tort à réparer", "a un tort à réparer"] },
   { id: "p-prevenir", cible: "pnj", themes: ["savoir", "faction", "fraude"], texte: "mettre {X} en garde, sans dire comment {il|elle} sait", lien: ["voudrait <le|la> prévenir d'un danger", "voudrait <le|la> prévenir d'un danger"] },
   { id: "p-service", cible: "pnj", themes: ["route", "seul"], texte: "rendre un service {à X}, pour pouvoir en demander un en retour", lien: ["cherche à lui rendre service", "cherche à lui rendre service"] },
   { id: "p-confiance", cible: "pnj", age: [16, 60], themes: ["seul", "famille", "foi"], texte: "gagner la confiance {de X}", lien: ["cherche sa confiance", "cherche sa confiance"] },

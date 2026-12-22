@@ -107,6 +107,7 @@ kbd {
 .fil { font-size: 13px; color: var(--brun); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .fil a { color: var(--encre); text-decoration: none; border-bottom: 1px solid var(--crayon); }
 .fil .sep { color: var(--brun); }
+.fil .etat { color: var(--encre); }
 h1, h2, h3 { font-family: var(--titre); font-weight: 600; }
 h1 { font-size: 40px; line-height: 1.05; margin: 0 0 6px; letter-spacing: -.005em; }
 h2 { font-size: 21px; margin: 0 0 8px; }
@@ -214,7 +215,6 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 .etat::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); opacity: .32; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
 .etat.j { --c: var(--indigo); }
 .etat.mj { --c: var(--garance); }
-.entete-txt .etat { align-self: flex-start; margin-bottom: 6px; }
 .carte-zone { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .planche { height: 100%; width: auto; max-width: 100%; display: block; }
 /* étiquettes de carte : liseré papier partout (décision 2026-12-22), lisible même sur 5 couches de lavis */
@@ -261,9 +261,25 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 .stats .profil { color: var(--brun); }
 .stats p { margin: 0 0 3px; max-width: none; }
 .stats h3 { font-size: 15px; margin: 5px 0 3px; padding-bottom: 2px; border-bottom: 1px solid var(--trait); }
-.caracs { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; margin: 4px 0 6px; padding: 4px 0; border: solid var(--trait); border-width: 1px 0; }
-.caracs dt { font-size: 13px; color: var(--brun); line-height: 1.3; }
-.caracs dd { margin: 0; font-weight: 600; line-height: 1.3; }
+.caracs { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; margin: 4px 0 6px; border: solid var(--trait); border-width: 1px 0; line-height: 1.3; }
+.caracs th { font-size: 13px; font-weight: 400; color: var(--brun); padding: 3px 0 0; }
+.caracs td { padding: 0; }
+.caracs tr:last-child td { padding-bottom: 3px; font-size: 13px; color: var(--brun); }
+/* sauvegarde maîtrisée : à l'encre, soulignée */
+.caracs tr:last-child td.maitrisee { color: var(--encre); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+.entete-page p { max-width: none; }
+/* écran d'ordinateur portable : les actions juste sous les caractéristiques. Plus haut, l'ordre du SRD 2024. */
+@media (max-height: 1000px) {
+  .stats { display: flex; flex-direction: column; }
+  /* en combat, l'essentiel d'abord : CA, PV, caractéristiques, actions ; le reste en défilant */
+  .s-actions { order: 1; }
+  /* actions bonus et réactions : titre et texte sur la même ligne */
+  .s-actions .bloc + .bloc { border-top: 1px solid var(--trait); }
+  .s-actions .bloc + .bloc h3, .s-actions .bloc + .bloc p { display: inline; border: 0; margin: 0 4px 0 0; }
+  .s-details { order: 2; }
+  .s-traits { order: 3; }
+}
 
 /* nouvelle page : réglages et aperçu */
 .regles .discret { margin: 0; }
@@ -357,16 +373,14 @@ select.saisie { width: 100%; }
   .groupe { margin-top: 6px; }
   .creer { padding: 4px 12px; }
   .regles { gap: 7px 20px; }
-  .stats { display: flex; flex-direction: column; padding-top: 11px; margin-top: 0; font-size: 13px; line-height: 1.35; }
+  .stats { padding-top: 11px; margin-top: 0; font-size: 13px; line-height: 1.35; }
   .stats p, .stats .ligne { margin-bottom: 2px; }
-  /* en combat, l'essentiel d'abord : CA, PV, caractéristiques, actions ; le reste en défilant */
-  .s-actions { order: 1; }
-  .s-details { order: 2; }
-  .s-traits { order: 3; }
+  .entete-page h1 { font-size: 36px; margin-bottom: 3px; }
   .page.g .portrait-attente { width: 92px; height: 92px; font-size: 13px; padding: 6px; }
   .stats h3 { margin: 3px 0 2px; font-size: 14px; padding-bottom: 0; }
-  .caracs { padding: 2px 0; margin: 2px 0 3px; }
-  .caracs > div { display: flex; gap: 4px; justify-content: center; }
+  .caracs { margin: 1px 0 2px; line-height: 1.2; }
+  .caracs th { padding-top: 1px; }
+  .caracs tr:last-child td { padding-bottom: 1px; }
   .faits { margin: 2px 0 4px; padding-top: 11px; font-size: 13px; line-height: 1.35; }
   .faits > div { padding: 2px 0; }
   .entete-page p { margin-bottom: 5px; font-size: 14px; line-height: 1.4; }

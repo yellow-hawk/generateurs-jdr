@@ -64,11 +64,11 @@ export function PageEntite({ entite }: { entite: Entite }) {
         )}
         <span className="sep">/</span>
         <span>{entite.nom}</span>
+        {pageReservee(entite) && <span className="etat mj">Page réservée au MJ</span>}
       </Fil>
       <div className="entete-page">
         <div className="entete-txt">
           <h1 className={`lave ${entite.type}`}>{entite.nom}</h1>
-          {pageReservee(entite) && <span className="etat mj">Page réservée au MJ</span>}
           {d.resume && (
             <div className="sous">
               <TexteRiche texte={d.resume} />

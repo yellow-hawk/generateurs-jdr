@@ -28,7 +28,7 @@ npm run preview    # sert dist/ sur http://localhost:4173
 - `src/ui` : carnet, marque-pages, renvois, pages, recettes SVG (plume, lavis, hachures).
 - `src/gen/noms` : chaînes de Markov par culture (6 cultures, listes écrites pour le projet), accent propre à chaque région.
 - `src/gen/pnj` : tables conditionnelles. `generer.ts` décide, `rediger.ts` écrit la page sans hasard, `actions.ts` touche la base. Contraintes impossibles : `ContrainteImpossible` (code et alternatives prêtes à l'emploi, `erreurs.ts`).
-- `src/gen/stats` : profils de PNJ du SRD 5.1.
+- `src/gen/stats` : profils de PNJ du SRD 5.2.1, au format 2024. `ancien.ts` met à jour les carnets d'avant.
 - `src/gen/francais.ts` : accords, élisions, articles.
 - À venir : donjons, rencontres, trésors et cartes (D3), `src/phrase` (D4), portraits à partir de `donnees.apparence` (D5).
 
@@ -41,6 +41,6 @@ Sauvegarde : boutons « Sauvegarder le carnet » et « Ouvrir une sauvegarde » 
 - Graines : un chemin stable (parent, type, case ou rang), jamais d'identifiant aléatoire ni de date.
 
 ## Règles 5e et licence
-Les profils de PNJ et les traits des peuples viennent du SRD 5.1 (règles 2014), traduits et convertis en mètres. Détail et sources dans [CREDITS.md](CREDITS.md).
+Les profils de PNJ et les traits des peuples viennent du SRD 5.2.1 (règles 2024), traduits et convertis en mètres. Détail et sources dans [CREDITS.md](CREDITS.md).
 
-This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

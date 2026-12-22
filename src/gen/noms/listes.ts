@@ -88,7 +88,7 @@ export const LISTES: Record<Culture, Record<SorteNom, string[]>> = {
       Boulonnière Crépitelle Étincelay Fusilleraie Grelotterie Horlogerie Loquetière Manivelle Oscillay Poulinière Quincaillon
       Rivetaille Soufflerie Tringlay Virevolte Zigzagay Aiguillay Balancelle Carillonne Minuscaille`),
   },
-  // Demi-orcs : syllabes courtes et rauques ; la famille est le nom du clan.
+  // Orcs : syllabes courtes et rauques ; la famille est le nom du clan.
   orc: {
     f: mots(`Baggrasha Urzhaka Shagdura Grotmara Murzhana Yargrisha Karzaga Ragdula Zugrana Hulgrasha Nurgasha Dorzaka Vashkura
       Brugdana Ghorzala Lagrusha Mogdara Rukkana Shargula Tugrisha Uldraga Vorgana Zarghula Ashkura Bolgrasha Druzhana Garzhura

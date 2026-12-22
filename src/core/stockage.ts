@@ -2,6 +2,7 @@
 // Rien ne quitte le navigateur ; la sauvegarde fichier passe par l'export JSON.
 import Dexie, { type Table } from "dexie";
 import type { CaseVide, Entite, Lien, Monde, SauvegardeMonde } from "./types";
+import { moderniser } from "../gen/stats/ancien";
 import { lireSauvegarde } from "./sauvegarde";
 
 /** Un geste annulable (Ctrl+Z) : ce qu'il faut retirer et ce qu'il faut remettre. N'entre pas dans les sauvegardes. */
@@ -33,6 +34,13 @@ export class BaseCarnet extends Dexie {
       cases: "id, mondeId, surEntite",
     });
     this.version(2).stores({ journal: "++id, mondeId" });
+    // Passage aux règles 2024 : anciens blocs de stats et demi-orcs mis à jour à l'ouverture.
+    this.version(3).upgrade(async (tx) => {
+      await tx.table("entites").toCollection().modify((e: { donnees: unknown }) => {
+        e.donnees = moderniser(e.donnees);
+      });
+      await tx.table("journal").clear();
+    });
   }
 }
 
@@ -73,13 +81,20 @@ export class MondeDejaPresent extends Error {
   }
 }
 
+/** Un fichier d'avant les règles 2024 est mis à jour avant d'être vérifié. */
+function moderniserFichier(brut: unknown): unknown {
+  const liste = (brut as { entites?: unknown } | null)?.entites;
+  if (!Array.isArray(liste)) return brut;
+  return { ...(brut as object), entites: liste.map((e: unknown) => (typeof e === "object" && e !== null && "donnees" in e ? { ...e, donnees: moderniser(e.donnees) } : e)) };
+}
+
 /**
  * Ajoute le monde d'une sauvegarde. Fichier entièrement vérifié d'abord, puis contrôles
  * de collision et écriture dans une seule transaction : un refus ne change rien.
  * Le même monde (même id, même graine) n'est remplacé que si `remplacer` est vrai.
  */
 export async function importerMonde(db: BaseCarnet, brut: unknown, remplacer = false): Promise<Monde> {
-  const s = lireSauvegarde(brut);
+  const s = lireSauvegarde(moderniserFichier(brut));
   const id = s.monde.id;
   await db.transaction("rw", [db.mondes, db.entites, db.liens, db.cases, db.journal], async () => {
     const present = await db.mondes.get(id);

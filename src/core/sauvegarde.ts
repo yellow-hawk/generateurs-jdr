@@ -111,8 +111,9 @@ function verifierApparence(v: unknown, ou: string): void {
 
 function verifierStats(v: unknown, ou: string): void {
   const b = objet(v, ou);
+  if (b.version !== 2) refuser(`${ou}.version`, "version inconnue");
   textes(b, ou, ["profil", "nature", "fp"]);
-  for (const c of ["vitesse", "maitrise", "perceptionPassive", "px"]) nombre(b[c], `${ou}.${c}`);
+  for (const c of ["initiative", "vitesse", "maitrise", "perceptionPassive", "px"]) nombre(b[c], `${ou}.${c}`);
   const ca = objet(b.ca, `${ou}.ca`);
   nombre(ca.valeur, `${ou}.ca.valeur`);
   facultatifs(ca, `${ou}.ca`, "string", ["detail"]);
@@ -120,16 +121,19 @@ function verifierStats(v: unknown, ou: string): void {
   nombre(pv.moyenne, `${ou}.pv.moyenne`);
   const des = objet(pv.des, `${ou}.pv.des`);
   for (const c of ["nombre", "faces", "bonus"]) nombre(des[c], `${ou}.pv.des.${c}`);
-  const caracs = objet(b.caracs, `${ou}.caracs`);
-  for (const c of CARACS) nombre(caracs[c], `${ou}.caracs.${c}`);
-  for (const c of ["sens", "langues"]) liste(b[c], `${ou}.${c}`).forEach((t, i) => texte(t, `${ou}.${c}[${i}]`));
-  for (const c of ["sauvegardes", "competences"])
+  if (b.escalade !== undefined) nombre(b.escalade, `${ou}.escalade`);
+  for (const t of ["caracs", "sauvegardes"]) {
+    const valeurs = objet(b[t], `${ou}.${t}`);
+    for (const c of CARACS) nombre(valeurs[c], `${ou}.${t}.${c}`);
+  }
+  for (const c of ["equipement", "immunites", "sens", "langues"]) liste(b[c], `${ou}.${c}`).forEach((t, i) => texte(t, `${ou}.${c}[${i}]`));
+  for (const c of ["competences"])
     liste(b[c], `${ou}.${c}`).forEach((x, i) => {
       const o = objet(x, `${ou}.${c}[${i}]`);
       texte(o.nom, `${ou}.${c}[${i}].nom`);
       nombre(o.bonus, `${ou}.${c}[${i}].bonus`);
     });
-  for (const c of ["traits", "actions", "reactions"])
+  for (const c of ["traits", "actions", "actionsBonus", "reactions"])
     liste(b[c], `${ou}.${c}`).forEach((x, i) => textes(objet(x, `${ou}.${c}[${i}]`), `${ou}.${c}[${i}]`, ["nom", "texte"]));
 }
 

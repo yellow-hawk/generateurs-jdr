@@ -52,7 +52,7 @@ const PROCHE: Attente = { saufPasses: [...ORIGINES, "fievre"], saufMotivations: 
 
 export const SUITES: Record<string, Attente> = {
   "incendie-allume": { histoire: "A perdu les siens dans l'incendie, et cherche encore qui l'a allumé.", saufPasses: [...SANS_FAMILLE, "incendie"], ignore: true, lien: ["a tout perdu dans le même incendie", "a tout perdu dans le même incendie"] },
-  "incendie-rente": { histoire: "A survécu au même incendie que {X}, et n'a jamais rien reçu pour se taire.", saufPasses: ["incendie", "lignee"] },
+  "incendie-rente": { histoire: "A survécu au même incendie que {X}, et n'a jamais rien reçu pour se taire.", saufMotivations: ["f-loyal", "f-entrer", "f-contrat", "f-protection"], saufPasses: ["incendie", "lignee"] },
   "incendie-frere": { ...PROCHE, histoire: "Passe pour mort depuis l'incendie. {X} est la seule personne à savoir où il est.", genre: "m", statut: "cache", ecart: [-6, 9], motivations: ["c-nom", "c-partir"], saufPasses: [...PROCHE.saufPasses!, "incendie"] },
   "contrebande-continue": { histoire: "Rachète les caisses que {X} fait passer, une nuit par lune." },
   "contrebande-vendus": {
@@ -125,7 +125,7 @@ export const SUITES: Record<string, Attente> = {
   "exil-guetteur": { histoire: "Vient au nom du clan chercher ce que {X} a noté.", genre: "m", peuple: "meme", metiers: ["messager", "marchand", "mercenaire", "colporteur", "guide"], saufPasses: ORIGINES, lien: ["vient chercher ses rapports, au nom du clan", "vient chercher ses rapports, au nom du clan"] },
   "exil-traite": { histoire: "Paierait cher pour que le traité {de X} disparaisse.", metiers: ["marchand", "notaire", "intendant", "prevot"], lien: ["voudrait lui acheter un vieux papier", "voudrait lui acheter un vieux papier"] },
   "deux-peuples-convois": { histoire: "Reçoit, depuis la colline, les signaux {de X} sur les convois.", peuple: "meme", metiers: ["mercenaire", "guide", "berger", "bucheron", "charbonnier", "mineur"], passes: ["deux-peuples", "chasse", "soldat", "bagne", "rue"], saufSecrets: ["deux-peuples-convois", "soldat-deserteur"] },
-  "deux-peuples-mere": { histoire: "A inventé l'enlèvement, pour cacher que la mère {de X} était partie de son plein gré.", peuple: "humain", ecart: [14, 45], saufPasses: ["exil", "deux-peuples"] },
+  "deux-peuples-mere": { histoire: "A renvoyé les parents {de X}, en leur jurant que l'enfant était mort.", peuple: "humain", ecart: [14, 45], saufPasses: ["exil", "deux-peuples"] },
   "deux-peuples-coup": { histoire: "Enquête sur un homme tué d'un seul coup de poing. La piste mène {à X}." },
   "dettes-jeu-mise": { histoire: "Tient la dette {de X}, et se fait payer en renseignements." },
   "dettes-jeu-pipes": { histoire: "A tout perdu contre {X}, un jour de foire.", saufMotivations: ["l-commerce", "l-maison"], age: [20, 75], saufPasses: ["dettes-jeu", "lignee", "ruine"] },

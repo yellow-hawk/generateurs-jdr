@@ -7,7 +7,6 @@ import type { CaseVide, Entite } from "../../core/types";
 import { pageReservee, type ContenuMonde } from "../../core/vue";
 import { a, avec, citer, de, type Genre } from "../francais";
 import { genererNom, nomsPris } from "../noms/noms";
-import { PROFILS } from "../stats/profils";
 import { attenteDe, regleDeCase, type Attente } from "./attentes";
 import { ContrainteImpossible, type Alternative, type Contraintes } from "./erreurs";
 import { Carte, LIBELLE_GENRE, HABITES, texteDe, type GenreLieu } from "./lieux";
@@ -526,7 +525,7 @@ export function tirer(d: Demande): ChoixPnj {
     motivation,
     secret,
     maniere,
-    alignement: choisirAlignement(P0, profil, pour("alignement")),
+    alignement: choisirAlignement(P0, pour("alignement")),
     profil,
     carrure: tirCorps.choisir(carrures.length ? carrures : P.carrures),
     cheveux: { couleur: couleurCheveux(P.cheveux, ageH, tirCorps), coupe: tirCorps.choisir(COUPES) },
@@ -735,11 +734,7 @@ export function choisirProfil(x: Pick<ChoixPnj, "metier" | "passe" | "secret" | 
   return { profil: "roturier", raison: "un métier sans arme" };
 }
 
-function choisirAlignement(p: Passe, profil: string, alea: Alea): string {
-  const exclut = PROFILS[profil]!.exclut;
-  const ok = p.alignements.filter((x) => !(exclut === "loyal" && x.startsWith("loyal")) && !(exclut === "bon" && x.endsWith("bon")));
-  return ok.length ? alea.choisir(ok) : "neutre";
-}
+const choisirAlignement = (p: Passe, alea: Alea): string => alea.choisir(p.alignements);
 
 const COUPES = ["coupés court", "noués sur la nuque", "en bataille", "tressés", "rasés sur les côtés", "longs et lâchés", "sous un foulard", "tirés en arrière"];
 
@@ -871,7 +866,7 @@ export function retirer(contenu: ContenuMonde, entite: Entite, element: Element)
   const { profil } = choisirProfil(y);
   if (profil !== x.profil || element === "passe") {
     y.profil = profil;
-    y.alignement = choisirAlignement(PASSES_PAR_ID[y.passe.id]!, profil, alea.derive("alignement"));
+    y.alignement = choisirAlignement(PASSES_PAR_ID[y.passe.id]!, alea.derive("alignement"));
   }
   return y;
 }

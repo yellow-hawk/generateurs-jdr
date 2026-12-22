@@ -9,7 +9,7 @@ describe("élisions et articles", () => {
     expect(["Odile Varenne", "Bastien Lorge", "Étiert Garrin", "Hélène", "Honiette", "Yversenne", "Yolande"].map((n) => de(pnj(n)))).toEqual([
       "d'Odile Varenne", "de Bastien Lorge", "d'Étiert Garrin", "d'Hélène", "d'Honiette", "d'Yversenne", "de Yolande",
     ]);
-    // Le H des nains, des gnomes et des demi-orcs s'entend.
+    // Le H des nains, des gnomes et des orcs s'entend.
     expect(de({ ...pnj("Hordan Kolbrand"), donnees: { pnj: { peuple: "nain" } } } as never)).toBe("de Hordan Kolbrand");
     expect(de(lieu("Hautemare"))).toBe("de Hautemare");
     expect(["Gué-Sombre", "Les Écorces", "Auberge du Bac", "Bois de Vieille-Coupe", "La Gaffe, taverne du quai", "Orvault"].map((n) => de(lieu(n)))).toEqual([

@@ -87,7 +87,8 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
     genre: g,
     alignement: x.alignement,
     arme: m.arme,
-    noteArmure: servi ? "gardés du service ; 11 en tenue de travail" : x.profil === "noble" ? "portée aux grands jours ; 11 sans" : undefined,
+    formation: m.formation,
+    noteArmure: servi ? "11 sans l'armure gardée du service" : x.profil === "noble" ? "11 sans la cuirasse des grands jours" : x.profil === "acolyte" ? "10 sans la chemise de mailles" : undefined,
   });
   const dd = 10 + tromperie(stats);
 
@@ -130,7 +131,7 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
   if (x.statut) resume.push(x.statut === "cache" || x.statut === "retenu" ? { texte: etat[x.statut], mjSeul: true } : etat[x.statut]);
   if (poste) situer(poste, " ");
   if (lieu && lieu !== poste) situer(lieu, poste ? ", " : " ");
-  resume.push(".", { texte: ` Attitude ${{ amicale: "amicale", indifferente: "indifférente", mefiante: "méfiante", hostile: "hostile" }[x.attitude]} envers le groupe.`, mjSeul: true });
+  resume.push(".", { texte: ` Attitude ${{ amicale: "amicale", indifferente: "indifférente", mefiante: "méfiante", hostile: "hostile" }[x.attitude]}.`, mjSeul: true });
 
   // ----- pourquoi il est là : la case qu'il a remplie, puis son histoire
   const origine = page(x.origine);
@@ -142,7 +143,7 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
   if (x.cas) {
     const depuis = origine ?? poste ?? lieu;
     const histoire = attente.histoire && origine ? ` ${premiere(accorderAutre(remplir(attente.histoire, g, { X: origine, C: cibleSecret }), origine))}` : "";
-    const sur = depuis && !(histoire && attente.histoire!.includes("X}")) ? `, sur la page ${avec("de", citer(depuis), (n) => `[[${depuis.id}|${n}]]`)}` : "";
+    const sur = depuis && depuis.type !== "lieu" && !(histoire && attente.histoire!.includes("X}")) ? `, sur la page ${avec("de", citer(depuis), (n) => `[[${depuis.id}|${n}]]`)}` : "";
     pourquoi.push({ libelle: `Pourquoi ${g === "m" ? "il" : "elle"} est là`, valeur: `« ${x.cas.libelle} » (${x.cas.raison})${sur}.${histoire}`, ...(x.cas.mjSeul || (depuis && !citable(depuis)) ? { mjSeul: true } : {}) });
   }
 

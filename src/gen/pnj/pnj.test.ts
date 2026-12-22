@@ -18,8 +18,8 @@ const GENRES: Record<string, string> = {
   "gue-sombre": "bourg", "auberge-bac": "auberge", "la-gaffe": "taverne", "les-ecorces": "hameau", "bois-vieille-coupe": "foret", "charbonniere-combe": "mine",
 };
 const SANS_EAU = ["bois-vieille-coupe", "charbonniere-combe"];
-/** SRD 5.1 : adulte, puis âge qu'on ne dépasse pas. */
-const AGES: Record<string, [number, number]> = { humain: [16, 99], nain: [50, 350], elfe: [100, 750], halfelin: [20, 150], gnome: [40, 500], "demi-orc": [14, 75] };
+/** Adulte, puis âge qu'on ne dépasse pas (choix du projet : le SRD 2024 ne dit rien des âges). */
+const AGES: Record<string, [number, number]> = { humain: [16, 99], nain: [50, 350], elfe: [100, 750], halfelin: [20, 150], gnome: [40, 500], orc: [16, 80] };
 const PX: Record<string, number> = { "0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800, "6": 2300 };
 
 /** Ajoute le PNJ au carnet, comme le fait la base. */
@@ -95,7 +95,7 @@ describe("1 000 PNJ dans le même carnet", () => {
 
   it("aucun âge impossible pour le peuple", () => {
     expect(fautes((_, x) => (x.age < AGES[x.peuple]![0] || x.age > AGES[x.peuple]![1]) && `${x.peuple} de ${x.age} ans`)).toEqual([]);
-    // Un même nombre d'années n'a pas le même sens : aucun elfe de 50 ans, aucun demi-orc de 90.
+    // Un même nombre d'années n'a pas le même sens : aucun elfe de 50 ans, aucun orc de 90.
     expect(new Set(choix.map((x) => x.peuple)).size).toBe(6);
   });
 
@@ -233,7 +233,7 @@ describe("contraintes", () => {
     ["mauvais lieu, mauvais âge", { metier: "mage", age: 5 }, "les-ecorces", "metier-impossible-ici"],
     ["autorité déjà tenue", { metier: "prévôt" }, "gue-sombre", "metier-deja-pris"],
     ["elfe trop jeune", { peuple: "elfe", age: 30 }, "gue-sombre", "age-impossible-peuple"],
-    ["demi-orc centenaire", { peuple: "demi-orc", age: 100, metier: "garde" }, "gue-sombre", "age-impossible-peuple"],
+    ["orc centenaire", { peuple: "orc", age: 100, metier: "garde" }, "gue-sombre", "age-impossible-peuple"],
     ["garde de 75 ans", { peuple: "humain", age: 75, metier: "garde" }, "gue-sombre", "age-impossible-metier"],
     ["enfant", { age: 8 }, "gue-sombre", "age-impossible-peuple"],
     ["peuple inconnu", { peuple: "dragon" as never }, "gue-sombre", "peuple-inconnu"],

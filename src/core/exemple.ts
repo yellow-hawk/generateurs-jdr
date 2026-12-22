@@ -87,7 +87,7 @@ export function construireExemple(): SauvegardeMonde {
     faits: [
       { libelle: "Ce qu'elle veut", valeur: "partir avant que la Compagnie ne trouve la galerie", mjSeul: true },
     ],
-    // Une receleuse : profil d'espionne du SRD 5.1.
+    // Une receleuse : profil d'espionne du SRD 5.2.1.
     stats: construireBloc({ profil: "espion", peuple: "humain", genre: "f", alignement: "neutre" }),
   });
   page("frewin", "pnj", "Fréwin le passeur", {
