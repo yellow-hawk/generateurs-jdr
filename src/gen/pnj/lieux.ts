@@ -1,5 +1,6 @@
 // Lecture du carnet : genre d'un lieu, étiquettes (eau, bois, charbon…), lieux voisins, factions, habitants.
 // Les pages n'ont pas de champ « genre » : on le déduit du nom puis du résumé, pour marcher aussi sur les pages écrites à la main.
+import { PEUPLES, type IdPeuple } from "../../core/pnj";
 import type { Entite, Lien } from "../../core/types";
 import { texteFragment, versFragments, type ContenuMonde } from "../../core/vue";
 
@@ -82,18 +83,28 @@ function etiquettesTexte(texte: string): string[] {
   return ETIQUETTES.filter(([, r]) => r.test(t)).map(([e]) => e);
 }
 
+const comparer = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+
 /** Liens qui disent où quelqu'un vit ou travaille (les autres disent ce qu'il y cherche). */
 const HABITER = new Set(["vit-a", "travaille-a", "tient"]);
 
 /** Vue du carnet utile aux générateurs, calculée une fois par génération. */
 export class Carte {
   readonly pages: Map<string, Entite>;
+  readonly contenu: ContenuMonde;
   readonly lieux: Entite[];
   readonly factions: Entite[];
   readonly pnjs: Entite[];
   private readonly liensDe = new Map<string, Lien[]>();
 
-  constructor(readonly contenu: ContenuMonde) {
+  constructor(lu: ContenuMonde) {
+    // La base rend les pages triées par identifiant, qui est tiré au hasard : on reprend l'ordre du carnet.
+    const entites = [...lu.entites].sort((x, y) => x.folio - y.folio || comparer(x.graine, y.graine));
+    const rang = new Map(entites.map((e, i) => [e.id, i]));
+    const cle = (l: Lien) => `${l.nature}|${l.libelle}|${l.source ?? ""}|${l.detail ?? ""}`;
+    const liens = [...lu.liens].sort((x, y) => (rang.get(x.de) ?? -1) - (rang.get(y.de) ?? -1) || (rang.get(x.vers) ?? -1) - (rang.get(y.vers) ?? -1) || comparer(cle(x), cle(y)));
+    const contenu = { ...lu, entites, liens };
+    this.contenu = contenu;
     this.pages = new Map(contenu.entites.map((e) => [e.id, e]));
     this.lieux = contenu.entites.filter((e) => e.type === "lieu" || e.type === "donjon");
     this.factions = contenu.entites.filter((e) => e.type === "faction");
@@ -162,6 +173,13 @@ export class Carte {
   /** Domaines d'une faction (« charbon », « bois », « péage »). */
   domaines(faction: Entite): Set<string> {
     return new Set(etiquettesTexte(`${faction.nom} ${texteDe(faction)}`));
+  }
+
+  /** Peuple d'un PNJ, généré ou écrit à la main. */
+  peuplePnj(e: Entite): IdPeuple | undefined {
+    if (e.donnees.pnj) return e.donnees.pnj.peuple;
+    const t = simple(texteDe(e)).slice(0, 60);
+    return PEUPLES.find((p) => new RegExp(`\\b${simple(p)}e?\\b`).test(t) || (p === "nain" && /\bnaine\b/.test(t)));
   }
 
   /** Genre d'un PNJ écrit à la main, d'après le début de son résumé. */

@@ -1,5 +1,5 @@
 // Lecture d'une sauvegarde : tout le fichier est vérifié avant la moindre écriture.
-import { ATTITUDES, CARACS, ELEMENTS, PEUPLES, RANGS } from "./pnj";
+import { ATTITUDES, CARACS, ELEMENTS, PEUPLES, RANGS, STATUTS } from "./pnj";
 import { TYPES_ENTITE, type SauvegardeMonde } from "./types";
 
 type Objet = Record<string, unknown>;
@@ -63,6 +63,13 @@ function verifierPnj(v: unknown, ou: string, reference: (v: unknown, ou: string)
   parmi(x.attitude, `${ou}.attitude`, ATTITUDES);
   textes(x, ou, ["prenom", "famille", "metier", "maniere", "alignement", "profil", "carrure"]);
   facultatifs(x, ou, "string", ["role"]);
+  if (x.statut !== undefined) parmi(x.statut, `${ou}.statut`, STATUTS);
+  if (x.cas !== undefined) {
+    const c = objet(x.cas, `${ou}.cas`);
+    textes(c, `${ou}.cas`, ["libelle", "raison"]);
+    facultatifs(c, `${ou}.cas`, "string", ["regle"]);
+    facultatifs(c, `${ou}.cas`, "boolean", ["mjSeul"]);
+  }
   entier(x.age, `${ou}.age`, 1);
   entier(x.niveauGroupe, `${ou}.niveauGroupe`, 1);
   if (x.caseMetier !== undefined) entier(x.caseMetier, `${ou}.caseMetier`);

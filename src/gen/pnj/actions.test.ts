@@ -40,6 +40,26 @@ describe("Créer ici", () => {
     expect(x.mjSeul).toBe(true); // née d'une case du MJ
   });
 
+  it("120 créations identiques dans deux bases neuves, cibles et relations comprises", async () => {
+    /** Tout le carnet, identifiants aléatoires remplacés par le numéro de page. */
+    const jouer = async () => {
+      const b = new BaseCarnet(`actions-${n++}`);
+      await chargerExempleSiVide(b);
+      const pages = ["gue-sombre", "les-ecorces", "compagnie-charbon", "charbonniere-combe", "auberge-bac"];
+      for (let i = 0; i < 120; i++) {
+        const cases = (await b.cases.toArray()).filter((c) => c.type === "pnj").sort((x, y) => (x.id < y.id ? -1 : 1));
+        if (i % 2 && cases.length) await remplirCasePnj(b, cases[i % cases.length]!.id);
+        else await creerPnj(b, id, { page: pages[i % 5]! });
+      }
+      const s = await exporterMonde(b, id);
+      const num = new Map(s.entites.map((e) => [e.id, `p${e.folio}`]));
+      let t = JSON.stringify([s.entites, trier(s.liens), trier(s.cases)]);
+      for (const [vrai, stable] of num) t = t.replaceAll(vrai, stable);
+      return JSON.parse(t) as unknown;
+    };
+    expect(await jouer()).toEqual(await jouer());
+  }, 60_000);
+
   it("quatre appels simultanés : une seule page", async () => {
     const r = await Promise.all([1, 2, 3, 4].map(() => remplirCasePnj(db, "c1")));
     expect(r.filter(Boolean)).toHaveLength(1);

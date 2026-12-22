@@ -75,19 +75,21 @@ describe("1 000 PNJ dans le même carnet", () => {
     expect(
       fautes((_, x) => {
         const m = METIERS[x.metier]!;
-        const g = GENRES[x.poste!];
+        // Sans poste : de passage, retiré, caché ou retenu, et la page le dit.
+        if (!x.poste) return !x.statut && "ni poste ni statut";
+        const g = GENRES[x.poste];
         if (!g || !(m.genres as string[]).includes(g)) return `${x.metier} dans ${x.poste}`;
         if (m.famille === "eau" && SANS_EAU.includes(x.poste!)) return `${x.metier} loin de l'eau`;
         return x.metier === "tanneur" && x.poste !== "les-ecorces" && "tanneur hors des Écorces";
       }),
     ).toEqual([]);
     // Déjà pris dans l'exemple : aubergiste (Odile), tavernier (Bastien), passeur (Fréwin), autorité (le péage).
-    expect(choix.filter((x) => ["aubergiste", "tavernier", "prevot"].includes(x.metier) || (x.metier === "passeur" && x.poste === "gue-sombre" && !["apprenti", "maitre"].includes(x.role ?? "")))).toEqual([]);
+    expect(choix.filter((x) => ["aubergiste", "tavernier", "prevot"].includes(x.metier) || (x.metier === "passeur" && x.poste === "gue-sombre" && !["apprenti", "maitre"].includes(x.role ?? "")) ).filter((x) => x.poste)).toEqual([]);
   });
 
   it("un seul titulaire par lieu pour les métiers uniques", () => {
     const vus = new Map<string, number>();
-    for (const x of choix) if (METIERS[x.metier]!.unique && x.role !== "apprenti" && x.role !== "maitre") vus.set(`${x.metier} ${x.poste}`, (vus.get(`${x.metier} ${x.poste}`) ?? 0) + 1);
+    for (const x of choix) if (x.poste && METIERS[x.metier]!.unique && x.role !== "apprenti" && x.role !== "maitre") vus.set(`${x.metier} ${x.poste}`, (vus.get(`${x.metier} ${x.poste}`) ?? 0) + 1);
     expect([...vus].filter(([, n]) => n > 1)).toEqual([]);
   });
 
@@ -226,6 +228,9 @@ describe("contraintes", () => {
     ["métier d'un autre lieu", { metier: "berger" }, "auberge-bac", "metier-impossible-ici"],
     ["métier d'eau en forêt", { metier: "batelier" }, "bois-vieille-coupe", "metier-impossible-ici"],
     ["place déjà prise", { metier: "aubergiste" }, "gue-sombre", "metier-deja-pris"],
+    ["place prise et âge impossible à la fois", { metier: "aubergiste", peuple: "nain", age: 20 }, "gue-sombre", "metier-deja-pris"],
+    ["métier inconnu et âge impossible", { metier: "astronaute", peuple: "elfe", age: 20 }, "gue-sombre", "metier-inconnu"],
+    ["mauvais lieu, mauvais âge", { metier: "mage", age: 5 }, "les-ecorces", "metier-impossible-ici"],
     ["autorité déjà tenue", { metier: "prévôt" }, "gue-sombre", "metier-deja-pris"],
     ["elfe trop jeune", { peuple: "elfe", age: 30 }, "gue-sombre", "age-impossible-peuple"],
     ["demi-orc centenaire", { peuple: "demi-orc", age: 100, metier: "garde" }, "gue-sombre", "age-impossible-peuple"],
@@ -248,6 +253,32 @@ describe("contraintes", () => {
     expect(r.alternatives.length).toBeGreaterThan(0);
     for (const a of r.alternatives) expect(() => essai(a.contraintes, page, a.lieu), a.libelle).not.toThrow();
   });
+});
+
+describe("contraintes croisées", () => {
+  it("tout refus propose au moins une solution, et chaque solution marche", () => {
+    const contenu = construireExemple();
+    const fautes: string[] = [];
+    for (const metier of [undefined, ...Object.keys(METIERS)])
+      for (const peuple of [undefined, "humain", "elfe", "nain"] as const)
+        for (const age of [undefined, 5, 20, 90, 300, 900]) {
+          const essai = (c: Contraintes, lieu?: string) => genererPnj({ contenu, graine: "x", page: "gue-sombre", lieu, contraintes: c });
+          try {
+            essai({ metier, peuple, age });
+          } catch (e) {
+            const quoi = `${metier} ${peuple} ${age}`;
+            if (!(e instanceof ContrainteImpossible)) throw e;
+            if (!e.alternatives.length) fautes.push(`${quoi} : aucune solution`);
+            for (const a of e.alternatives)
+              try {
+                essai(a.contraintes, a.lieu);
+              } catch {
+                fautes.push(`${quoi} : « ${a.libelle} » ne marche pas`);
+              }
+          }
+        }
+    expect(fautes.slice(0, 8)).toEqual([]);
+  }, 60_000);
 });
 
 describe("cases vides et rôles", () => {

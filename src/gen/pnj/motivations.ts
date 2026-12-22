@@ -19,6 +19,8 @@ export interface Motivation {
   /** Genres de lieu visés. */
   genres?: string[];
   familles?: string[];
+  /** Seulement si une case l'impose. */
+  imposee?: boolean;
 }
 
 export const MOTIVATIONS: readonly Motivation[] = [
@@ -63,6 +65,12 @@ export const MOTIVATIONS: readonly Motivation[] = [
   { id: "p-service", cible: "pnj", themes: ["route", "seul"], texte: "rendre un service {à X}, pour pouvoir en demander un en retour", lien: ["cherche à lui rendre service", "cherche à lui rendre service"] },
   { id: "p-confiance", cible: "pnj", age: [16, 60], themes: ["seul", "famille", "foi"], texte: "gagner la confiance {de X}", lien: ["cherche sa confiance", "cherche sa confiance"] },
   { id: "p-verite", cible: "pnj", themes: ["honte", "perte", "savoir"], attitudes: ["mefiante", "hostile", "indifferente"], texte: "faire avouer {à X} ce qui s'est vraiment passé", lien: ["pense qu'<il|elle> ment", "pense qu'<il|elle> ment"] },
+  // Imposées par une case (malade caché, prisonnier…) : jamais tirées autrement
+  { id: "c-guerir", imposee: true, themes: [], texte: "guérir, et ne plus se cacher" },
+  { id: "c-nom", imposee: true, themes: [], texte: "reparaître un jour sous son vrai nom" },
+  { id: "c-partir", imposee: true, themes: [], texte: "s'en aller loin, sans mettre en danger qui {le|la} cache" },
+  { id: "c-sortir", imposee: true, themes: [], texte: "sortir vivant{|e}, et faire savoir qui l'a enfermé{|e}" },
+  { id: "c-livre", imposee: true, themes: [], texte: "empêcher ses geôliers de comprendre son dernier livre" },
   // Sans page à viser : seulement dans un carnet encore vide
   { id: "n-retraite", age: [35, 80], themes: ["argent"], texte: "mettre assez de côté pour ne plus travailler" },
   { id: "n-lire", age: [20, 80], rangs: ["pauvre", "modeste"], themes: ["seul"], texte: "apprendre à lire avant de mourir" },

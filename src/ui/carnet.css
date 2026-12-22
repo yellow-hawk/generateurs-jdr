@@ -357,8 +357,13 @@ select.saisie { width: 100%; }
   .groupe { margin-top: 6px; }
   .creer { padding: 4px 12px; }
   .regles { gap: 7px 20px; }
-  .stats { padding-top: 11px; margin-top: 0; font-size: 13px; line-height: 1.35; }
+  .stats { display: flex; flex-direction: column; padding-top: 11px; margin-top: 0; font-size: 13px; line-height: 1.35; }
   .stats p, .stats .ligne { margin-bottom: 2px; }
+  /* en combat, l'essentiel d'abord : CA, PV, caractéristiques, actions ; le reste en défilant */
+  .s-actions { order: 1; }
+  .s-details { order: 2; }
+  .s-traits { order: 3; }
+  .page.g .portrait-attente { width: 92px; height: 92px; font-size: 13px; padding: 6px; }
   .stats h3 { margin: 3px 0 2px; font-size: 14px; padding-bottom: 0; }
   .caracs { padding: 2px 0; margin: 2px 0 3px; }
   .caracs > div { display: flex; gap: 4px; justify-content: center; }

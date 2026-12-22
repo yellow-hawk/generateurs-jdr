@@ -7,7 +7,8 @@ import type { CaseVide, DonneesEntite, Entite, Fragment } from "../../core/types
 import type { ContenuMonde } from "../../core/vue";
 import { avec, citer, majuscule, remplir, type Genre } from "../francais";
 import { construireBloc, tromperie } from "../stats/bloc";
-import { aRaccroche, choisirProfil, citable, empreinte, enumerer, retirer, tirer, type Demande } from "./generer";
+import { attenteDe } from "./attentes";
+import { choisirProfil, citable, empreinte, retirer, tirer, type Demande } from "./generer";
 import { Carte, LIBELLE_GENRE } from "./lieux";
 import { MANIERES_PAR_ID } from "./manieres";
 import { METIERS, type Metier } from "./metiers";
@@ -45,10 +46,10 @@ function genreDe(carte: Carte, e: Entite): Genre {
   return article === "le" || article === "les" ? "m" : "f";
 }
 
-/** Métier tel qu'il est exercé : un apprenti n'a pas encore le titre, un vieux maître ne travaille plus. */
+/** Métier tel qu'il est exercé : un apprenti n'a pas encore le titre, qui est retiré, caché ou retenu ne travaille plus. */
 function titre(m: Metier, x: ChoixPnj): string {
   if (x.role === "apprenti") return `${x.genre === "m" ? "apprenti" : "apprentie"} ${m[x.genre]}`;
-  return aRaccroche(m, x) ? `${x.genre === "m" ? "ancien" : "ancienne"} ${m[x.genre]}` : m[x.genre];
+  return x.statut && x.statut !== "passage" ? `${x.genre === "m" ? "ancien" : "ancienne"} ${m[x.genre]}` : m[x.genre];
 }
 
 export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): PnjEcrit {
@@ -66,9 +67,10 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
   const motivation = MOTIVATIONS_PAR_ID[x.motivation.id]!;
   const ecrire = (t: string, cible?: string) => remplir(t, g, { X: page(cible) });
   /** Relation : {m|f} pour ce PNJ, <m|f> pour la page d'en face. */
-  const relation = (t: string, autre: Entite) => {
+  const relation = (t: string, autre: Entite) => accorderAutre(remplir(t, g), autre);
+  const accorderAutre = (t: string, autre: Entite) => {
     const ga = genreDe(carte, autre);
-    return remplir(t, g).replace(/<([^|>]*)\|([^>]*)>/g, (_, a1: string, b1: string) => (ga === "m" ? a1 : b1));
+    return t.replace(/<([^|>]*)\|([^>]*)>/g, (_, a1: string, b1: string) => (ga === "m" ? a1 : b1));
   };
 
   const lieu = page(x.lieu);
@@ -124,9 +126,25 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
     const t = `${avant}${avec("à", citer(e), (n) => `[[${e.id}|${n}]]`)}`;
     resume.push(citable(e) ? t : { texte: t, mjSeul: true });
   };
+  const etat = { passage: " de passage", ancien: "", cache: remplir(", {caché|cachée}", g), retenu: remplir(", {retenu|retenue}", g) };
+  if (x.statut) resume.push(x.statut === "cache" || x.statut === "retenu" ? { texte: etat[x.statut], mjSeul: true } : etat[x.statut]);
   if (poste) situer(poste, " ");
-  if (lieu && lieu !== poste) situer(lieu, ", ");
+  if (lieu && lieu !== poste) situer(lieu, poste ? ", " : " ");
   resume.push(".", { texte: ` Attitude ${{ amicale: "amicale", indifferente: "indifférente", mefiante: "méfiante", hostile: "hostile" }[x.attitude]} envers le groupe.`, mjSeul: true });
+
+  // ----- pourquoi il est là : la case qu'il a remplie, puis son histoire
+  const origine = page(x.origine);
+  const role = x.role ? ROLES[x.role] : undefined;
+  const attente = attenteDe(x.cas?.regle, x.role);
+  const cibleSecret = page(origine?.donnees.pnj?.secret.cible);
+  const annonce = x.cas && `${x.cas.libelle} : ${x.cas.raison}`;
+  const pourquoi: DonneesEntite["faits"] = [];
+  if (x.cas) {
+    const depuis = origine ?? poste ?? lieu;
+    const histoire = attente.histoire && origine ? ` ${premiere(accorderAutre(remplir(attente.histoire, g, { X: origine, C: cibleSecret }), origine))}` : "";
+    const sur = depuis && !(histoire && attente.histoire!.includes("X}")) ? `, sur la page ${avec("de", citer(depuis), (n) => `[[${depuis.id}|${n}]]`)}` : "";
+    pourquoi.push({ libelle: `Pourquoi ${g === "m" ? "il" : "elle"} est là`, valeur: `« ${x.cas.libelle} » (${x.cas.raison})${sur}.${histoire}`, ...(x.cas.mjSeul || (depuis && !citable(depuis)) ? { mjSeul: true } : {}) });
+  }
 
   // ----- faits
   const il = g === "m" ? "il" : "elle";
@@ -134,6 +152,7 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
     resume,
     texte: [`${majuscule(accorder(x.carrure, g))}, cheveux ${x.cheveux.couleur}, ${x.cheveux.coupe}. Porte ${m.tenue[0]}.`, signes],
     faits: [
+      ...pourquoi,
       { libelle: "Sa façon de parler", valeur: ecrire(MANIERES_PAR_ID[x.maniere]!.texte), element: "maniere" },
       { libelle: `Ce qu'${il} veut`, valeur: `${majuscule(ecrire(motivation.texte, x.motivation.cible))}.`, mjSeul: true, element: "motivation" },
       { libelle: "Son passé", valeur: majuscule(ecrire(passe.texte, x.passe.cible)), mjSeul: true, element: "passe" },
@@ -147,7 +166,7 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
   // ----- liens
   const h = empreinte(contenu.monde.id, graine);
   const liens: Redaction["liens"] = [];
-  const lier = (vers: Entite, nature: string, libelle: string, libelleInverse: string, source: string, mjSeul = false) => {
+  const lier = (vers: Entite, nature: string, libelle: string, libelleInverse: string, source: string, mjSeul = false, detail?: string) => {
     liens.push({
       id: `l-${h}-${source}-${liens.filter((l) => l.source === source).length + 1}`,
       de: SOI,
@@ -155,28 +174,39 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
       nature,
       libelle: relation(libelle, vers),
       libelleInverse: relation(libelleInverse, vers),
+      ...(detail ? { detail } : {}),
       ...(mjSeul || !citable(vers) ? { mjSeul: true } : {}),
       source,
     });
   };
   if (lieu) {
     const chez = !poste || lieu === poste;
-    lier(lieu, "vit-a", chez ? metier : "y habite", metier, "lieu");
-    if (!chez) lier(poste!, m.tient && x.role !== "apprenti" ? "tient" : "travaille-a", metier, metier, "lieu");
+    const ici = { passage: "de passage", ancien: "y habite", cache: "s'y cache", retenu: remplir("y est {retenu|retenue}", g) };
+    // Case posée sur le lieu lui-même : ce qu'elle annonçait se lit sur ce renvoi.
+    const annonceIci = !origine ? annonce : undefined;
+    const reserve = x.statut === "cache" || x.statut === "retenu";
+    lier(lieu, "vit-a", x.statut ? ici[x.statut] : chez ? metier : "y habite", x.statut && x.statut !== "ancien" ? `${metier}, ${ici[x.statut].replace(/^(s'y|y est) /, "")}` : metier, "lieu", reserve, poste && poste !== lieu ? undefined : annonceIci);
+    if (!chez) lier(poste!, m.tient && x.role !== "apprenti" ? "tient" : "travaille-a", metier, metier, "lieu", false, origine ? undefined : annonce);
   }
-  const origine = page(x.origine);
-  const role = x.role ? ROLES[x.role] : undefined;
   if (x.faction) {
     const f = page(x.faction)!;
     const direct = m.faction?.domaines.some((t) => carte.domaines(f).has(t));
     const libelle = direct ? m.faction!.libelle : "travaille pour <lui|elle> à l'occasion";
     lier(f, "membre-de", libelle, libelle, "metier");
   }
-  // Une case réservée au MJ garde son secret : le rôle qu'elle attendait aussi.
-  if (origine && role) lier(origine, role.nature, role.libelle, role.inverse, "role", role.reserve);
-  else if (origine && origine.id !== x.faction && !liens.some((l) => l.vers === origine.id)) {
-    if (origine.type === "pnj") lier(origine, "connait", "<le|la> connaît bien", "{le|la} connaît bien", "role");
-    else if (origine.type !== "lieu" && origine.type !== "donjon") lier(origine, "attache", "en sait quelque chose", "en sait quelque chose", "role");
+  // Une case réservée au MJ garde son secret : le renvoi qui la remplace aussi.
+  const cache = !!x.cas?.mjSeul;
+  if (origine && role) {
+    const [sien, autre] = attente.lien ?? [role.libelle, role.inverse];
+    lier(origine, role.nature, sien, autre, "role", role.reserve || cache, annonce);
+  } else if (origine && origine.id !== x.faction && !liens.some((l) => l.vers === origine.id)) {
+    if (origine.type === "pnj") lier(origine, "connait", "<le|la> connaît bien", "{le|la} connaît bien", "role", cache, annonce);
+    else if (origine.type === "lieu" || origine.type === "donjon") lier(origine, "frequente", "y passe souvent", "y passe souvent", "role", cache, annonce);
+    else lier(origine, "attache", "en sait quelque chose", "en sait quelque chose", "role", cache, annonce);
+  } else if (origine && annonce) {
+    // Déjà relié à cette page (lieu ou employeur) : l'annonce s'ajoute au renvoi existant.
+    const l = liens.find((y) => y.vers === origine.id);
+    if (l) l.detail = annonce;
   }
   for (const r of x.relations) {
     const e = page(r.id)!;
@@ -202,14 +232,14 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
     attendre("secret", x.secret.id, { type, libelle: ecrire(libelle), raison: ecrire(pourquoi), ...(r ? { role: r } : {}), natureLien: r ? ROLES[r]!.nature : "cache", mjSeul: true });
   }
 
-  return { nom, donnees, liens, cases, choix: x, regles: expliquer(carte, x, { metier, poste, lieu, raison, role: role?.id, passe: majuscule(ecrire(passe.texte, x.passe.cible)).replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, "$1") }) };
+  return { nom, donnees, liens, cases, choix: x, regles: expliquer(carte, x, { metier, poste, lieu, raison, passe: majuscule(ecrire(passe.texte, x.passe.cible)).replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, "$1") }) };
 }
 
 /** Une phrase peut s'ouvrir sur un renvoi (« [[…|Compagnie]] lui verse ») : majuscule à l'article. */
 const premiere = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Pourquoi ce PNJ-là : une ligne par règle, dans l'ordre où elles s'appliquent. */
-function expliquer(carte: Carte, x: ChoixPnj, o: { metier: string; poste?: Entite; lieu?: Entite; raison: string; role?: string; passe: string }): Regle[] {
+function expliquer(carte: Carte, x: ChoixPnj, o: { metier: string; poste?: Entite; lieu?: Entite; raison: string; passe: string }): Regle[] {
   const m = METIERS[x.metier]!;
   const p = PEUPLES_5E[x.peuple];
   const ou = o.poste ?? o.lieu;
@@ -219,7 +249,7 @@ function expliquer(carte: Carte, x: ChoixPnj, o: { metier: string; poste?: Entit
   if (ou) regles.push({ titre: "Lieu", texte: `${ou.nom.split(",")[0]} est ${LIBELLE_GENRE[carte.genre(ou)]} : seuls les métiers qui y existent sont tirés.`, mjSeul: !citable(ou) || undefined });
   regles.push({ titre: "Métier", texte: `${majuscule(o.metier)}${m.unique && x.role !== "apprenti" ? " : la place était libre, il n'en faut qu'un" : ""}${m.exige && ou ? `${m.unique ? ", et" : " :"} l'endroit s'y prête` : m.unique ? "" : " : un métier courant ici"}.` });
   regles.push({ titre: "Âge", texte: `${x.age} ans, l'équivalent de ${Math.round(ageHumain(p, x.age))} ans pour un humain. Adulte à ${p.ages[0]} ans chez ce peuple.` });
-  if (o.role && ROLES[o.role]) regles.push({ titre: "Rôle", texte: `Attendu par la case vide : ${enumerer([remplir(ROLES[o.role]!.inverse, x.genre)], "et")}.`, mjSeul: true });
+  if (x.cas) regles.push({ titre: "Case", texte: `${x.cas.libelle} : métier, âge, peuple et passé vont avec.`, mjSeul: true });
   regles.push({ titre: "Passé", texte: `${o.passe} ${passe.age ? `(possible dès l'équivalent de ${passe.age[0]} ans)` : passe.exige ? "(le pays s'y prête)" : "(va avec son métier et son rang)"}`, mjSeul: true });
   regles.push({ titre: "Secret", texte: "Il découle de ce passé, et laisse une trace sur lui.".replace("lui", x.genre === "m" ? "lui" : "elle"), mjSeul: true });
   regles.push({ titre: "Motivation", texte: cible ? `Tournée vers une page du carnet : ${cible.nom.split(",")[0]}.` : `Aucune page à viser pour l'instant.`, mjSeul: true });

@@ -33,6 +33,7 @@ export function FicheStats5e({ stats: s }: { stats: BlocStats }) {
           </div>
         ))}
       </dl>
+      <div className="s-details">
       {s.sauvegardes.length > 0 && (
         <p>
           <b>Sauvegardes</b> {liste(s.sauvegardes)}
@@ -54,9 +55,15 @@ export function FicheStats5e({ stats: s }: { stats: BlocStats }) {
           <b>FP</b> {s.fp} ({s.px.toLocaleString("fr-FR")} PX)
         </span>
       </div>
-      <Bloc lignes={s.traits} />
-      <Bloc titre="Actions" lignes={s.actions} />
-      <Bloc titre="Réactions" lignes={s.reactions} />
+      </div>
+      <div className="s-traits">
+        <Bloc lignes={s.traits} />
+      </div>
+      {/* Sur un écran bas, le CSS remonte les actions juste sous les caractéristiques. */}
+      <div className="s-actions">
+        <Bloc titre="Actions" lignes={s.actions} />
+        <Bloc titre="Réactions" lignes={s.reactions} />
+      </div>
     </section>
   );
 }

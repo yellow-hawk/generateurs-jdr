@@ -22,7 +22,13 @@ export interface Secret {
   /** Relation lue sur sa page, puis sur la page visée. Obligatoire avec une cible. */
   lien?: [string, string];
   trace: Trace;
-  /** Case vide que ce secret ouvre. */
+  /** Conditions propres à ce secret, en plus de celles du passé. */
+  age?: [number, number];
+  familles?: string[];
+  saufMetiers?: string[];
+  /** Impossible si la page visée est aussi son employeur. */
+  saufEmployeur?: boolean;
+  /** Case vide que ce secret ouvre. Ce qu'elle impose à la page créée : SUITES, dans attentes.ts. */
   attend?: { type: "pnj" | "objet" | "lieu"; role?: string; libelle: string; raison: string };
   /** Double vie : le profil de stats suit, si le métier n'en impose pas un. */
   profil?: string;
@@ -62,7 +68,7 @@ export const PASSES: readonly Passe[] = [
       { id: "incendie-rente", cible: "faction", texte: "{X} lui verse de l'argent à chaque lune pour se taire : le feu était voulu.", lien: ["touche son argent pour se taire", "paie son silence sur l'incendie"],
         trace: { sorte: "objet", texte: "des bottes trop neuves pour ses habits", cause: "l'argent du silence", cache: true },
         attend: { type: "pnj", role: "temoin", libelle: "Un autre survivant, jamais payé", raison: "le feu a laissé plus d'un témoin" } },
-      { id: "incendie-frere", texte: "On {le|la} croit seul{|e} survivant{|e}. Son frère s'en est tiré aussi, et {il|elle} cache où il est.",
+      { id: "incendie-frere", age: [26, 80], texte: "On {le|la} croit seul{|e} survivant{|e}. Son frère s'en est tiré aussi, et {il|elle} cache où il est.",
         trace: { sorte: "objet", texte: "deux gobelets d'étain à la ceinture", cause: "un pour chaque survivant" },
         attend: { type: "pnj", role: "parent", libelle: "Son frère, que tous croient mort", raison: "deux survivants, un seul connu" } },
     ],
@@ -94,17 +100,17 @@ export const PASSES: readonly Passe[] = [
       { id: "soldat-solde", texte: "{Il|Elle} a laissé mourir son sergent pour garder la solde de la troupe.",
         trace: { sorte: "objet", texte: "une bourse de cuir qui n'est pas à ses initiales", cause: "la bourse du sergent", cache: true },
         attend: { type: "pnj", role: "victime", libelle: "La famille du sergent", raison: "le sergent avait une famille" } },
-      { id: "soldat-ordre", texte: "{Il|Elle} a obéi à l'ordre de brûler un village. Un enfant a vu son visage.",
+      { id: "soldat-ordre", age: [31, 80], texte: "{Il|Elle} a obéi à l'ordre de brûler un village. Un enfant a vu son visage.",
         trace: { sorte: "objet", texte: "un jouet de bois noirci, au fond de sa poche", cause: "ramassé dans le village brûlé", cache: true },
         attend: { type: "pnj", role: "temoin", libelle: "L'enfant du village, qui a grandi", raison: "un enfant a tout vu" } },
     ],
   },
   {
-    id: "renvoi", age: [20, 70], themes: ["metier", "honte"], humeur: [2, 3, 3, 1], alignements: ["neutre", "chaotique neutre", "chaotique bon"], familles: ["artisanat", "soin", "ecrit", "auberge", "commerce"],
+    id: "renvoi", age: [23, 70], themes: ["metier", "honte"], humeur: [2, 3, 3, 1], alignements: ["neutre", "chaotique neutre", "chaotique bon"], familles: ["artisanat", "soin", "ecrit", "auberge", "commerce"],
     texte: "A été renvoy{é|ée} par son premier maître, après sept ans à ses côtés.",
     trace: { sorte: "marque", texte: "une longue cicatrice dans la paume", cause: "l'outil lâché le jour de la dispute" },
     secrets: [
-      { id: "renvoi-lettres", texte: "{Il|Elle} n'a jamais fini son apprentissage. Ses lettres de maîtrise sont fausses.",
+      { id: "renvoi-lettres", familles: ["artisanat", "ecrit"], texte: "{Il|Elle} n'a jamais fini son apprentissage. Ses lettres de maîtrise sont fausses.",
         trace: { sorte: "objet", texte: "un parchemin de maîtrise un peu trop bien encadré", cause: "le faux", cache: true },
         attend: { type: "pnj", role: "maitre-chanteur", libelle: "Qui a écrit les fausses lettres", raison: "un faux a un faussaire" } },
       { id: "renvoi-accuse", texte: "{Il|Elle} a blessé le fils du maître, et un autre apprenti a été puni à sa place.",
@@ -120,13 +126,13 @@ export const PASSES: readonly Passe[] = [
     texte: "A été confié{|e} à un temple dès l'enfance, et y a appris à lire.",
     trace: { sorte: "objet", texte: "un cordon de prière aux grains usés", cause: "son enfance au temple" },
     secrets: [
-      { id: "temple-registre", texte: "{Il|Elle} a emporté le registre des dons, et sait qui a payé pour quels pardons.",
+      { id: "temple-registre", age: [20, 80], texte: "{Il|Elle} a emporté le registre des dons, et sait qui a payé pour quels pardons.",
         trace: { sorte: "objet", texte: "un livre enveloppé dans un linge, jamais ouvert devant témoin", cause: "le registre volé au temple", cache: true },
         attend: { type: "pnj", role: "commanditaire", libelle: "Le premier nom du registre", raison: "quelqu'un a acheté son pardon" } },
-      { id: "temple-noble", texte: "{Il|Elle} est l'enfant d'une grande maison, qui paie encore le temple pour que cela ne se sache pas.",
+      { id: "temple-noble", age: [16, 60], saufMetiers: ["seigneur"], texte: "{Il|Elle} est l'enfant d'une grande maison, qui paie encore le temple pour que cela ne se sache pas.",
         trace: { sorte: "marque", texte: "une tache de naissance en croissant, derrière l'oreille", cause: "la même que dans sa vraie famille" },
         attend: { type: "pnj", role: "commanditaire", libelle: "Qui paie le temple chaque année", raison: "une grande maison achète le silence" } },
-      { id: "temple-voeux", texte: "{Il|Elle} a rompu ses vœux, et signe encore des actes sacrés qui ne valent plus rien.",
+      { id: "temple-voeux", age: [22, 80], familles: ["temple", "ecrit", "soin", "autorite"], texte: "{Il|Elle} a rompu ses vœux, et signe encore des actes sacrés qui ne valent plus rien.",
         trace: { sorte: "objet", texte: "un anneau de vœux porté au mauvais doigt", cause: "les vœux rompus", cache: true },
         attend: { type: "pnj", role: "victime", libelle: "Un couple qui se croit marié", raison: "ses actes ne valent rien" } },
     ],
@@ -136,7 +142,7 @@ export const PASSES: readonly Passe[] = [
     texte: "Vient d'une famille riche, ruinée en une saison.",
     trace: { sorte: "objet", texte: "une bague au chaton vide", cause: "la pierre a été vendue pour payer les dettes" },
     secrets: [
-      { id: "ruine-des", texte: "La ruine vient {de lui|d'elle} : {il|elle} a joué la maison aux dés, en une nuit.",
+      { id: "ruine-des", age: [26, 80], texte: "La ruine vient {de lui|d'elle} : {il|elle} a joué la maison aux dés, en une nuit.",
         trace: { sorte: "marque", texte: "des ongles rongés jusqu'au sang", cause: "la honte de cette nuit" },
         attend: { type: "pnj", role: "parent", libelle: "Son frère, qui cherche le coupable", raison: "la famille ne sait pas qui l'a ruinée" } },
       { id: "ruine-nom", texte: "{Il|Elle} vit sous un faux nom. Le vrai ferait accourir les créanciers.",
@@ -173,14 +179,14 @@ export const PASSES: readonly Passe[] = [
         attend: { type: "pnj", role: "victime", libelle: "Qui attend toujours un mineur disparu", raison: "des hommes sont restés derrière" } },
       { id: "eboulement-filon", cible: "donjon", texte: "{Il|Elle} a trouvé de l'argent dans la roche {de X}, et n'en a parlé à personne.", lien: ["y connaît un filon d'argent", "un filon d'argent y attend"],
         trace: { sorte: "objet", texte: "un caillou brillant percé, en pendentif", cause: "un morceau du filon" },
-        attend: { type: "pnj", role: "associe", libelle: "De quoi creuser sans se faire voir", raison: "un filon ne se creuse pas seul" } },
+        attend: { type: "pnj", role: "associe", libelle: "Qui sait creuser sans se faire voir", raison: "un filon ne se creuse pas seul" } },
       { id: "eboulement-etai", texte: "L'étai n'a pas cédé tout seul : {il|elle} l'avait scié, sur ordre.",
         trace: { sorte: "objet", texte: "une scie courte, rouillée, rangée à part", cause: "la scie de l'étai", cache: true },
         attend: { type: "pnj", role: "commanditaire", libelle: "Qui a donné l'ordre", raison: "l'éboulement a été commandé" } },
     ],
   },
   {
-    id: "comptes", age: [24, 80], cible: "faction", rangs: ["modeste", "aise", "notable"], themes: ["faction", "savoir"], humeur: [1, 3, 4, 1], alignements: ["loyal neutre", "neutre"], mene: ["ecrit", "commerce", "autorite", "ordre"],
+    id: "comptes", age: [24, 80], familles: ["ecrit", "commerce", "autorite", "ordre", "auberge", "temple", "soin", "artisanat"], cible: "faction", rangs: ["modeste", "aise", "notable"], themes: ["faction", "savoir"], humeur: [1, 3, 4, 1], alignements: ["loyal neutre", "neutre"], mene: ["ecrit", "commerce", "autorite", "ordre"],
     texte: "A tenu les comptes {de X} pendant six ans, et en est parti{|e} en bons termes, à ce qu'on dit.",
     trace: { sorte: "marque", texte: "une bosse d'écriture au majeur", cause: "six ans de registres" },
     secrets: [
@@ -196,7 +202,7 @@ export const PASSES: readonly Passe[] = [
     ],
   },
   {
-    id: "rue", themes: ["fraude", "seul"], humeur: [1, 3, 4, 2], alignements: ["chaotique neutre", "neutre", "chaotique bon"], rangs: ["pauvre", "modeste"],
+    id: "rue", saufFamilles: ["autorite", "temple"], themes: ["fraude", "seul"], humeur: [1, 3, 4, 2], alignements: ["chaotique neutre", "neutre", "chaotique bon"], rangs: ["pauvre", "modeste"],
     texte: "A grandi dans la rue, avec une bande pour toute famille.",
     trace: { sorte: "marque", texte: "une encoche à l'oreille droite", cause: "la punition des petits voleurs, dans sa ville" },
     secrets: [
@@ -222,7 +228,7 @@ export const PASSES: readonly Passe[] = [
       { id: "deuil-poison", cible: "pnj", texte: "C'était du poison. {Il|Elle} l'a compris trop tard, et soupçonne {X}.", lien: ["<le|la> soupçonne d'un empoisonnement", "<le|la> soupçonne d'un empoisonnement"],
         trace: { sorte: "objet", texte: "une fiole vide, enveloppée dans un gant", cause: "ce qui restait du poison", cache: true },
         attend: { type: "pnj", role: "fournisseur", libelle: "Qui a vendu le poison", raison: "un poison s'achète quelque part" } },
-      { id: "deuil-seconde", texte: "{La défunte|Le défunt} avait une seconde famille. {Il|Elle} lui envoie de l'argent sans dire d'où il vient.",
+      { id: "deuil-seconde", age: [34, 80], texte: "{La défunte|Le défunt} avait une seconde famille. {Il|Elle} lui envoie de l'argent sans dire d'où il vient.",
         trace: { sorte: "objet", texte: "un dessin d'enfant plié dans son étui", cause: "envoyé par la seconde famille" },
         attend: { type: "pnj", role: "enfant", libelle: "L'enfant de l'autre famille", raison: "l'argent part vers quelqu'un" } },
     ],
@@ -286,13 +292,13 @@ export const PASSES: readonly Passe[] = [
       { id: "seigneur-oreille", cible: "faction", texte: "{Il|Elle} vendait à {X} ce qu'{il|elle} entendait à table, et {X} attend toujours la suite.", lien: ["lui vendait les secrets de son maître", "attend d'autres secrets"],
         trace: { sorte: "marque", texte: "les lèvres qui répètent en silence ce qu'on dit", cause: "l'habitude de tout retenir pour le vendre", cache: true },
         attend: { type: "pnj", role: "maitre-chanteur", libelle: "Qui sait qu'{il|elle} vendait son maître", raison: "un traître se fait remarquer" } },
-      { id: "seigneur-enfant", texte: "{Il|Elle} élève l'enfant que le seigneur refuse de reconnaître, et le dit orphelin.",
+      { id: "seigneur-enfant", age: [37, 80], texte: "{Il|Elle} élève l'enfant que le seigneur refuse de reconnaître, et le dit orphelin.",
         trace: { sorte: "objet", texte: "une timbale d'argent gravée d'un blason limé", cause: "le cadeau de naissance de l'enfant" },
         attend: { type: "pnj", role: "enfant", libelle: "L'enfant du seigneur", raison: "un enfant ignore d'où il vient" } },
     ],
   },
   {
-    id: "chasse", exige: ["bois", "lande"], age: [20, 80], themes: ["nature", "seul"], humeur: [1, 4, 3, 1], alignements: ["neutre", "chaotique bon", "neutre bon"], mene: ["bois", "route", "terre", "ordre"],
+    id: "chasse", exige: ["bois", "lande"], age: [22, 80], saufFamilles: ["ecrit", "autorite", "temple"], themes: ["nature", "seul"], humeur: [1, 4, 3, 1], alignements: ["neutre", "chaotique bon", "neutre bon"], mene: ["bois", "route", "terre", "ordre"],
     texte: "A chassé seul{|e} pendant des années, loin des villages.",
     trace: { sorte: "marque", texte: "trois lignes pâles sur le cou", cause: "une bête, l'hiver le plus dur" },
     secrets: [
@@ -308,7 +314,7 @@ export const PASSES: readonly Passe[] = [
     ],
   },
   {
-    id: "copiste", age: [22, 80], themes: ["savoir"], humeur: [2, 4, 3, 0], alignements: ["neutre", "loyal neutre", "neutre bon"], mene: ["ecrit", "temple", "soin", "commerce"], rangs: ["modeste", "aise", "notable"],
+    id: "copiste", age: [22, 80], saufFamilles: ["bois", "mine", "eau"], themes: ["savoir"], humeur: [2, 4, 3, 0], alignements: ["neutre", "loyal neutre", "neutre bon"], mene: ["ecrit", "temple", "soin", "commerce"], rangs: ["modeste", "aise", "notable"],
     texte: "A copié des livres pour un érudit, jusqu'au jour où l'érudit a disparu.",
     trace: { sorte: "marque", texte: "des doigts tachés d'une encre brune qui ne part pas", cause: "l'encre de l'érudit" },
     secrets: [
@@ -317,8 +323,8 @@ export const PASSES: readonly Passe[] = [
         attend: { type: "objet", libelle: "Le dernier livre de l'érudit", raison: "un livre pareil a une page à lui" } },
       { id: "copiste-prison", cible: "donjon", texte: "L'érudit n'a pas disparu : il est retenu {à X}, et {il|elle} le sait depuis le début.", lien: ["sait qui est retenu là-bas", "un érudit y est retenu"],
         trace: { sorte: "objet", texte: "des lunettes trop fortes pour ses yeux", cause: "celles de l'érudit", cache: true },
-        attend: { type: "pnj", role: "maitre", libelle: "L'érudit disparu", raison: "l'érudit est vivant" } },
-      { id: "copiste-cartes", cible: "faction", texte: "{Il|Elle} a vendu les cartes de l'érudit à {X}, avec une erreur volontaire.", lien: ["lui a vendu une carte fausse", "se sert d'une carte fausse sans le savoir"],
+        attend: { type: "pnj", role: "erudit", libelle: "L'érudit disparu", raison: "l'érudit est vivant" } },
+      { id: "copiste-cartes", saufEmployeur: true, cible: "faction", texte: "{Il|Elle} a vendu les cartes de l'érudit à {X}, avec une erreur volontaire.", lien: ["lui a vendu une carte fausse", "se sert d'une carte fausse sans le savoir"],
         trace: { sorte: "objet", texte: "un calque de carte, où un chemin est barré", cause: "la vraie carte", cache: true },
         attend: { type: "pnj", role: "victime", libelle: "Qui s'est perdu à cause de la carte", raison: "une carte fausse égare quelqu'un" } },
     ],
@@ -331,16 +337,16 @@ export const PASSES: readonly Passe[] = [
       { id: "famine-semences", texte: "{Il|Elle} a volé les semences du village avant de partir. La famine a duré un an de plus.",
         trace: { sorte: "objet", texte: "un sachet de grains cousu à l'ourlet", cause: "ce qui reste des semences volées", cache: true },
         attend: { type: "pnj", role: "victime", libelle: "Qui a faim depuis cette année-là", raison: "le village n'a pas oublié" } },
-      { id: "famine-frere", texte: "{Il|Elle} est parti{|e} de nuit, sans réveiller son frère. {Il|Elle} n'a jamais su s'il avait survécu.",
+      { id: "famine-frere", age: [26, 80], texte: "{Il|Elle} est parti{|e} de nuit, sans réveiller son frère. {Il|Elle} n'a jamais su s'il avait survécu.",
         trace: { sorte: "objet", texte: "un sabot d'enfant pendu à une ficelle", cause: "le sabot de son frère" },
         attend: { type: "pnj", role: "parent", libelle: "Son frère laissé derrière", raison: "le frère a peut-être survécu" } },
-      { id: "famine-terre", cible: "faction", texte: "{Il|Elle} a vendu la terre à {X} en imitant la signature de son père.", lien: ["lui a vendu une terre volée aux siens", "possède une terre mal acquise"],
+      { id: "famine-terre", age: [20, 55], cible: "faction", texte: "{Il|Elle} a vendu la terre à {X} en imitant la signature de son père.", lien: ["lui a vendu une terre volée aux siens", "possède une terre mal acquise"],
         trace: { sorte: "marque", texte: "un geste de la main quand {il|elle} signe, comme pour effacer", cause: "la fausse signature", cache: true },
-        attend: { type: "pnj", role: "victime", libelle: "Le père, qui réclame sa terre", raison: "la vente ne vaut rien" } },
+        attend: { type: "pnj", role: "pere", libelle: "Le père, qui réclame sa terre", raison: "la vente ne vaut rien" } },
     ],
   },
   {
-    id: "troupe", themes: ["route", "fraude"], humeur: [5, 3, 1, 0], alignements: ["chaotique bon", "chaotique neutre", "neutre"], mene: ["spectacle", "auberge", "commerce", "route"], saufFamilles: ["autorite"],
+    id: "troupe", age: [20, 80], themes: ["route", "fraude"], humeur: [5, 3, 1, 0], alignements: ["chaotique bon", "chaotique neutre", "neutre"], mene: ["spectacle", "auberge", "commerce", "route"], saufFamilles: ["autorite", "temple"],
     texte: "A suivi une troupe de foire, de place en place, pendant sa jeunesse.",
     trace: { sorte: "objet", texte: "une balle de jonglage en cuir, polie par l'usage", cause: "les années de foire" },
     secrets: [
@@ -379,7 +385,7 @@ export const PASSES: readonly Passe[] = [
       { id: "fiancailles-dot", texte: "{Il|Elle} a gardé la dot, et l'a dépensée ici.",
         trace: { sorte: "objet", texte: "une ceinture à boucle d'argent", cause: "le reste de la dot" },
         attend: { type: "pnj", role: "creancier", libelle: "La belle-famille, qui veut la dot", raison: "une dot se rend" } },
-      { id: "fiancailles-reconnu", cible: "pnj", texte: "Quelqu'un de l'autre famille vit ici : {X}. {Il|Elle} n'a pas encore été reconnu{|e}.", lien: ["craint d'en être {reconnu|reconnue}", "pourrait {le|la} reconnaître"],
+      { id: "fiancailles-reconnu", age: [26, 80], cible: "pnj", texte: "Quelqu'un de l'autre famille vit ici : {X}. {Il|Elle} n'a pas encore été reconnu{|e}.", lien: ["craint d'en être {reconnu|reconnue}", "pourrait {le|la} reconnaître"],
         trace: { sorte: "marque", texte: "des cheveux teints, plus clairs à la racine", cause: "la peur d'être reconnu{|e}" },
         attend: { type: "pnj", role: "parent", libelle: "Qui l'a aidé{|e} à fuir", raison: "on ne disparaît pas sans aide" } },
       { id: "fiancailles-culte", texte: "{Il|Elle} a fui parce que l'autre famille priait quelque chose sous sa cave. Ils {le|la} cherchent.",
@@ -388,16 +394,16 @@ export const PASSES: readonly Passe[] = [
     ],
   },
   {
-    id: "exil", peuples: ["nain", "elfe", "gnome"], themes: ["seul", "famille"], humeur: [1, 4, 4, 1], alignements: ["loyal neutre", "neutre", "loyal bon"], poids: 2.5,
+    id: "exil", age: [22, 80], peuples: ["nain", "elfe", "gnome"], themes: ["seul", "famille"], humeur: [1, 4, 4, 1], alignements: ["loyal neutre", "neutre", "loyal bon"], poids: 2.5,
     texte: "A quitté les siens après une querelle plus vieille que les murs d'ici.",
     trace: { sorte: "objet", texte: "une fibule de clan, portée à l'envers", cause: "la querelle avec les siens" },
     secrets: [
       { id: "exil-banni", texte: "Ce n'était pas une querelle : son clan l'a banni{|e} et a effacé son nom.",
         trace: { sorte: "marque", texte: "une mèche coupée ras sur la tempe", cause: "la marque des bannis de son clan" },
-        attend: { type: "pnj", role: "parent", libelle: "Qui a voté son bannissement", raison: "le clan a des yeux partout" } },
+        attend: { type: "pnj", role: "clan", libelle: "Qui a voté son bannissement", raison: "le clan a des yeux partout" } },
       { id: "exil-guetteur", cible: "donjon", texte: "{Il|Elle} surveille {X} pour les siens. L'endroit leur appartenait, et ils comptent le reprendre.", lien: ["surveille l'endroit pour son clan", "son clan veut reprendre l'endroit"],
         trace: { sorte: "objet", texte: "un calepin plein de dates et d'heures", cause: "ses observations", cache: true },
-        attend: { type: "pnj", role: "chef", libelle: "L'envoyé du clan", raison: "un guetteur fait des rapports" } },
+        attend: { type: "pnj", role: "clan", libelle: "L'envoyé du clan", raison: "un guetteur fait des rapports" } },
       { id: "exil-traite", cible: "ici", texte: "{Il|Elle} détient un vieux traité : la terre {de X} appartient toujours à son peuple.", lien: ["détient un traité qui en change le propriétaire", "un vieux traité lui donne un autre propriétaire"],
         trace: { sorte: "objet", texte: "un tube de cuivre scellé aux deux bouts", cause: "le traité" },
         attend: { type: "pnj", role: "acheteur", libelle: "Qui paierait pour brûler le traité", raison: "un traité pareil gêne quelqu'un" } },
@@ -406,12 +412,12 @@ export const PASSES: readonly Passe[] = [
   {
     id: "deux-peuples", peuples: ["demi-orc"], themes: ["seul", "famille"], humeur: [1, 3, 4, 2], alignements: ["neutre", "chaotique bon", "chaotique neutre"], poids: 4,
     texte: "A grandi entre deux peuples, sans être tout à fait accepté{|e} par l'un ni par l'autre.",
-    trace: { sorte: "marque", texte: "une défense limée au ras de la lèvre", cause: "un essai pour passer inaperçu{|e}, à quinze ans" },
+    trace: { sorte: "marque", texte: "une défense limée au ras de la lèvre", cause: "un essai pour passer inaperçu{|e}, très jeune" },
     secrets: [
       { id: "deux-peuples-convois", texte: "{Il|Elle} prévient encore la tribu de son père quand un convoi mal gardé prend la route.",
         trace: { sorte: "objet", texte: "un miroir de poche piqué de rouille", cause: "les signaux envoyés depuis la colline" },
         attend: { type: "pnj", role: "chef", libelle: "Qui reçoit les signaux", raison: "la tribu a quelqu'un aux aguets" } },
-      { id: "deux-peuples-mere", texte: "Sa mère n'a pas été enlevée, comme on le raconte : elle est partie de son plein gré. Le village a menti.",
+      { id: "deux-peuples-mere", age: [16, 60], texte: "Sa mère n'a pas été enlevée, comme on le raconte : elle est partie de son plein gré. Le village a menti.",
         trace: { sorte: "objet", texte: "un peigne de corne gravé en deux langues", cause: "le cadeau de noce de sa mère" },
         attend: { type: "pnj", role: "temoin", libelle: "Qui a inventé l'enlèvement", raison: "un mensonge a un auteur" } },
       { id: "deux-peuples-coup", texte: "{Il|Elle} a tué un homme d'un seul coup de poing, dans un autre bourg. On cherche encore le coupable.",
@@ -436,14 +442,14 @@ export const PASSES: readonly Passe[] = [
     ],
   },
   {
-    id: "lignee", themes: ["metier", "famille"], humeur: [4, 4, 1, 0], alignements: ["loyal neutre", "loyal bon", "neutre bon", "neutre"], familles: ["auberge", "artisanat", "eau", "terre", "bois", "mine", "commerce", "soin", "temple"], poids: 1.6,
+    id: "lignee", age: [22, 80], themes: ["metier", "famille"], humeur: [4, 4, 1, 0], alignements: ["loyal neutre", "loyal bon", "neutre bon", "neutre"], familles: ["auberge", "artisanat", "eau", "terre", "bois", "mine", "commerce", "soin"], poids: 1.6,
     texte: "A repris le métier de ses parents, au même endroit, sans jamais partir.",
     trace: { sorte: "objet", texte: "un outil gravé de trois séries d'initiales", cause: "trois générations dans le même métier" },
     secrets: [
-      { id: "lignee-adopte", texte: "{Il|Elle} n'est pas leur enfant. {Il|Elle} l'a lu en rangeant leurs papiers, et n'en a rien dit.",
+      { id: "lignee-adopte", age: [16, 60], texte: "{Il|Elle} n'est pas leur enfant. {Il|Elle} l'a lu en rangeant leurs papiers, et n'en a rien dit.",
         trace: { sorte: "objet", texte: "un médaillon au portrait d'inconnus", cause: "trouvé avec les papiers" },
         attend: { type: "pnj", role: "temoin", libelle: "Qui l'a déposé{|e} chez eux", raison: "un enfant ne vient pas de nulle part" } },
-      { id: "lignee-tribut", cible: "faction", texte: "Ses parents versaient de l'argent à {X} chaque automne. {Il|Elle} a cessé, et attend la suite.", lien: ["a cessé de lui verser l'argent d'automne", "attend l'argent que ses parents versaient"],
+      { id: "lignee-tribut", saufEmployeur: true, cible: "faction", texte: "Ses parents versaient de l'argent à {X} chaque automne. {Il|Elle} a cessé, et attend la suite.", lien: ["a cessé de lui verser l'argent d'automne", "attend l'argent que ses parents versaient"],
         trace: { sorte: "marque", texte: "un bleu récent à la pommette", cause: "le premier avertissement" },
         attend: { type: "pnj", role: "homme-de-main", libelle: "Qui viendra réclamer l'argent", raison: "une somme impayée se réclame" } },
       { id: "lignee-cave", cible: "ici", texte: "{Il|Elle} a trouvé une porte murée sous la maison familiale, {à X}. {Il|Elle} l'a remurée le soir même.", lien: ["y a trouvé une porte murée", "une porte murée s'y cache"],

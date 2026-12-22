@@ -5,6 +5,8 @@ export const ATTITUDES = ["amicale", "indifferente", "mefiante", "hostile"] as c
 export type Attitude = (typeof ATTITUDES)[number];
 export const RANGS = ["pauvre", "modeste", "aise", "notable"] as const;
 export type Rang = (typeof RANGS)[number];
+export const STATUTS = ["passage", "ancien", "cache", "retenu"] as const;
+export type Statut = (typeof STATUTS)[number];
 export const PEUPLES = ["humain", "nain", "elfe", "halfelin", "gnome", "demi-orc"] as const;
 export type IdPeuple = (typeof PEUPLES)[number];
 
@@ -45,6 +47,10 @@ export interface ChoixPnj {
   /** Page d'où il a été créé, et rôle qu'il y tient. */
   origine?: string;
   role?: string;
+  /** Case vide qu'il a remplie : ce qu'elle annonçait reste écrit sur sa page. */
+  cas?: { libelle: string; raison: string; regle?: string; mjSeul?: boolean };
+  /** S'il n'exerce pas son métier ici : de passage, retiré, caché ou retenu. */
+  statut?: Statut;
   /** Gens et lieux à qui son métier ou son voisinage le relie. */
   relations: { id: string; regle: string }[];
   /** Case vide ouverte par son métier : rang dans la liste du métier. */
