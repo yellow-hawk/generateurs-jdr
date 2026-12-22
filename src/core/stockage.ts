@@ -4,11 +4,25 @@ import Dexie, { type Table } from "dexie";
 import type { CaseVide, Entite, Lien, Monde, SauvegardeMonde } from "./types";
 import { lireSauvegarde } from "./sauvegarde";
 
+/** Un geste annulable (Ctrl+Z) : ce qu'il faut retirer et ce qu'il faut remettre. N'entre pas dans les sauvegardes. */
+export interface Geste {
+  id?: number;
+  mondeId: string;
+  /** Page créée ou réécrite. */
+  page: string;
+  /** Page où revenir si celle-ci disparaît. */
+  retour?: string;
+  retirer: { entites: string[]; liens: string[]; cases: string[] };
+  remettre: { entites: Entite[]; liens: Lien[]; cases: CaseVide[] };
+  monde?: { prochainFolio: number; pageOuverte?: string };
+}
+
 export class BaseCarnet extends Dexie {
   mondes!: Table<Monde, string>;
   entites!: Table<Entite, string>;
   liens!: Table<Lien, string>;
   cases!: Table<CaseVide, string>;
+  journal!: Table<Geste, number>;
 
   constructor(nom = "generateurs-jdr") {
     super(nom);
@@ -18,6 +32,7 @@ export class BaseCarnet extends Dexie {
       liens: "id, mondeId, de, vers",
       cases: "id, mondeId, surEntite",
     });
+    this.version(2).stores({ journal: "++id, mondeId" });
   }
 }
 
@@ -66,7 +81,7 @@ export class MondeDejaPresent extends Error {
 export async function importerMonde(db: BaseCarnet, brut: unknown, remplacer = false): Promise<Monde> {
   const s = lireSauvegarde(brut);
   const id = s.monde.id;
-  await db.transaction("rw", [db.mondes, db.entites, db.liens, db.cases], async () => {
+  await db.transaction("rw", [db.mondes, db.entites, db.liens, db.cases, db.journal], async () => {
     const present = await db.mondes.get(id);
     if (present && present.graine !== s.monde.graine)
       throw new Error(`Un autre monde utilise déjà cet identifiant (« ${present.nom} »).`);
@@ -91,5 +106,7 @@ async function supprimerContenu(db: BaseCarnet, mondeId: string): Promise<void> 
   await db.entites.where("mondeId").equals(mondeId).delete();
   await db.liens.where("mondeId").equals(mondeId).delete();
   await db.cases.where("mondeId").equals(mondeId).delete();
+  // Les gestes d'avant ne correspondent plus à rien.
+  await db.journal.where("mondeId").equals(mondeId).delete();
   await db.mondes.delete(mondeId);
 }

@@ -1,5 +1,6 @@
 // Monde d'exemple chargé au premier lancement : la Marche des Brûlis (reprise de la maquette v3).
 // Il sert à voir le carnet rempli ; on peut le remplacer en important une sauvegarde.
+import { construireBloc } from "../gen/stats/bloc";
 import { sousGraine } from "./alea";
 import type { BaseCarnet } from "./stockage";
 import type { CaseVide, DonneesEntite, Entite, Fragment, Lien, Monde, SauvegardeMonde, TypeEntite } from "./types";
@@ -84,13 +85,10 @@ export function construireExemple(): SauvegardeMonde {
       mj("Elle cache dans sa cave la [[hache-vieille-coupe|Hache de Vieille-Coupe]], sortie de la [[charbonniere-combe|Charbonnière de la Combe]]."),
     ],
     faits: [
-      { libelle: "Profil", valeur: "humanoïde de taille M (humaine), neutre", mjSeul: true },
-      { libelle: "CA", valeur: "12 (armure de cuir)", mjSeul: true },
-      { libelle: "PV", valeur: "27 (6d8)", mjSeul: true },
-      { libelle: "Vitesse", valeur: "9 m", mjSeul: true },
-      { libelle: "FP", valeur: "1 (200 PX)", mjSeul: true },
       { libelle: "Ce qu'elle veut", valeur: "partir avant que la Compagnie ne trouve la galerie", mjSeul: true },
     ],
+    // Une receleuse : profil d'espionne du SRD 5.1.
+    stats: construireBloc({ profil: "espion", peuple: "humain", genre: "f", alignement: "neutre" }),
   });
   page("frewin", "pnj", "Fréwin le passeur", {
     resume: "Humain, 31 ans. Passeur du bac de [[gue-sombre|Gué-Sombre]].",

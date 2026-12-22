@@ -246,6 +246,47 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
 .btn-gen { position: relative; isolation: isolate; margin-top: 16px; align-self: flex-start; border: 1.5px solid var(--encre); background: transparent; font-weight: 600; padding: 9px 16px; border-radius: var(--rayon); }
 .btn-gen::before { content: ""; position: absolute; inset: 2px; z-index: -1; background: var(--vessie); opacity: .45; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
 
+/* ---------- PNJ généré ---------- */
+/* bouton discret « Autre » : tire à nouveau un seul élément */
+.autre { border: 1px solid var(--crayon); background: transparent; border-radius: var(--rayon); padding: 0 8px; font-size: 13px; color: var(--encre); white-space: nowrap; }
+.autre:hover { border-color: var(--encre); }
+.faits.avec-tirage { margin: 4px 0 6px; padding-top: 12px; line-height: 1.38; }
+.faits.avec-tirage > div { grid-template-columns: 118px 1fr auto; align-items: baseline; }
+.avis { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 7; max-width: 80%; background: var(--papier); border: 1.5px solid var(--encre); border-radius: var(--rayon); padding: 8px 14px; font-size: 14px; }
+
+/* bloc de stats 5e */
+.stats { position: relative; margin: 0 0 6px; padding: 12px 4px 0; font-size: 14px; line-height: 1.38; }
+.stats::before { content: ""; position: absolute; left: -8px; right: -8px; top: 0; height: 9px; background: var(--sienne); opacity: .6; mix-blend-mode: multiply; -webkit-mask: var(--trait-h) 0 0/100% 100%; mask: var(--trait-h) 0 0/100% 100%; }
+.stats .ligne { display: flex; flex-wrap: wrap; gap: 0 14px; margin-bottom: 4px; }
+.stats .profil { color: var(--brun); }
+.stats p { margin: 0 0 3px; max-width: none; }
+.stats h3 { font-size: 15px; margin: 5px 0 3px; padding-bottom: 2px; border-bottom: 1px solid var(--trait); }
+.caracs { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; margin: 4px 0 6px; padding: 4px 0; border: solid var(--trait); border-width: 1px 0; }
+.caracs dt { font-size: 13px; color: var(--brun); line-height: 1.3; }
+.caracs dd { margin: 0; font-weight: 600; line-height: 1.3; }
+
+/* nouvelle page : réglages et aperçu */
+.regles .discret { margin: 0; }
+.regles .plein-l { grid-column: 1 / -1; }
+select.saisie { width: 100%; }
+.actions-gen { display: flex; gap: 12px; align-items: center; margin-top: 16px; }
+.actions-gen .btn-gen { margin-top: 0; }
+.actions-gen .trait { padding: 9px 14px; }
+.btn-gen:disabled { cursor: not-allowed; border-style: dashed; }
+.btn-gen:disabled::before { opacity: .12; }
+.volets { margin-bottom: 12px; }
+.apercu { display: flex; flex-direction: column; }
+.apercu h2 { font-size: 26px; }
+.regles-l, .attaches { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.regles-l li { display: grid; grid-template-columns: 84px 1fr; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--trait); }
+.regles-l .reserve b { color: var(--garance); }
+.attaches li { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--trait); }
+.attaches .m { align-self: center; }
+.attaches .rond { align-self: center; flex: none; width: 15px; height: 15px; border: 1.5px dashed var(--crayon); border-radius: 48% 52% 50% 50%; }
+.attaches .rel { margin-left: auto; text-align: right; font-size: 13px; color: var(--brun); }
+.attaches .reserve .rel { color: var(--garance); }
+.alerte .choix { margin-top: 4px; }
+
 /* ---------- améliorations ---------- */
 .am { border-bottom: 1px solid var(--trait); padding: 10px 0; display: grid; grid-template-columns: 96px 1fr; gap: 4px 14px; font-size: 14px; }
 .am .quand { font-size: 13px; color: var(--brun); }
@@ -315,6 +356,19 @@ a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); 
   .rv .vign { --taille: 36px !important; }
   .groupe { margin-top: 6px; }
   .creer { padding: 4px 12px; }
+  .regles { gap: 7px 20px; }
+  .stats { padding-top: 11px; margin-top: 0; font-size: 13px; line-height: 1.35; }
+  .stats p, .stats .ligne { margin-bottom: 2px; }
+  .stats h3 { margin: 3px 0 2px; font-size: 14px; padding-bottom: 0; }
+  .caracs { padding: 2px 0; margin: 2px 0 3px; }
+  .caracs > div { display: flex; gap: 4px; justify-content: center; }
+  .faits { margin: 2px 0 4px; padding-top: 11px; font-size: 13px; line-height: 1.35; }
+  .faits > div { padding: 2px 0; }
+  .entete-page p { margin-bottom: 5px; font-size: 14px; line-height: 1.4; }
+  .entete-page .sous { margin-bottom: 6px; }
+  .actions-gen { margin-top: 10px; }
+  .volets { margin-bottom: 6px; }
+  .regles-l li, .attaches li { padding: 1px 0; }
   .portrait-attente { width: 120px; height: 120px; padding: 12px; }
 }
 

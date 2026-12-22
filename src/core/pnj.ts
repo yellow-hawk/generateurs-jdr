@@ -1,0 +1,110 @@
+// Données structurées d'un PNJ généré, gardées dans `donnees` de sa page.
+// `pnj` (les choix) reste chez le MJ ; `apparence` passe aux joueurs sans ses causes (voir vue.ts).
+
+export const ATTITUDES = ["amicale", "indifferente", "mefiante", "hostile"] as const;
+export type Attitude = (typeof ATTITUDES)[number];
+export const RANGS = ["pauvre", "modeste", "aise", "notable"] as const;
+export type Rang = (typeof RANGS)[number];
+export const PEUPLES = ["humain", "nain", "elfe", "halfelin", "gnome", "demi-orc"] as const;
+export type IdPeuple = (typeof PEUPLES)[number];
+
+/** Éléments qu'on peut tirer à nouveau sans toucher aux autres. */
+export const ELEMENTS = ["nom", "passe", "motivation", "secret", "maniere"] as const;
+export type Element = (typeof ELEMENTS)[number];
+
+/** Un choix qui peut viser une page du carnet. */
+export interface ChoixVise {
+  id: string;
+  /** Page visée, quand la règle en demande une. */
+  cible?: string;
+}
+
+/** Tout ce qui a été décidé pour ce PNJ. Avec le carnet, cela suffit à réécrire sa page à l'identique. */
+export interface ChoixPnj {
+  version: 1;
+  genre: "f" | "m";
+  prenom: string;
+  famille: string;
+  peuple: IdPeuple;
+  age: number;
+  metier: string;
+  /** Lieu exact où il exerce, et bourg où il vit (souvent le même). */
+  poste?: string;
+  lieu?: string;
+  faction?: string;
+  rang: Rang;
+  attitude: Attitude;
+  passe: ChoixVise;
+  motivation: ChoixVise;
+  secret: ChoixVise;
+  maniere: string;
+  alignement: string;
+  profil: string;
+  carrure: string;
+  cheveux: { couleur: string; coupe: string };
+  /** Page d'où il a été créé, et rôle qu'il y tient. */
+  origine?: string;
+  role?: string;
+  /** Gens et lieux à qui son métier ou son voisinage le relie. */
+  relations: { id: string; regle: string }[];
+  /** Case vide ouverte par son métier : rang dans la liste du métier. */
+  caseMetier?: number;
+  niveauGroupe: number;
+  /** Nombre de nouveaux tirages déjà faits, par élément. */
+  tirages: Partial<Record<Element, number>>;
+}
+
+/** Détail visible (marque sur le corps ou objet porté), toujours expliqué par un fait. */
+export interface Detail {
+  texte: string;
+  /** Pourquoi il est là. Réservé au MJ : absent en version joueurs, comme la source. */
+  cause?: string;
+  /** Fait d'où il vient. */
+  source?: "metier" | "passe" | "secret";
+  /** « mj » : caché ou trop parlant pour être montré aux joueurs. */
+  visible: "joueurs" | "mj";
+}
+
+/** Ce qu'il faut pour le dessiner (portraits, lot D5). */
+export interface Apparence {
+  peuple: IdPeuple;
+  genre: "f" | "m";
+  age: number;
+  /** Âge ramené à l'échelle humaine : c'est lui qui pilote les rides et les cheveux gris. */
+  ageHumain: number;
+  carrure: string;
+  cheveux: { couleur: string; coupe: string };
+  tenue: { texte: string; pigment: string };
+  marques: Detail[];
+  objets: Detail[];
+}
+
+export const CARACS = ["for", "dex", "con", "int", "sag", "cha"] as const;
+export type Carac = (typeof CARACS)[number];
+
+/** Bloc de stats 5e tel qu'il est affiché. */
+export interface BlocStats {
+  profil: string;
+  /** « Humanoïde de taille M (humaine), neutre ». */
+  nature: string;
+  ca: { valeur: number; detail?: string };
+  pv: { moyenne: number; des: { nombre: number; faces: number; bonus: number } };
+  /** Vitesse au sol, en mètres. */
+  vitesse: number;
+  caracs: Record<Carac, number>;
+  maitrise: number;
+  sauvegardes: { nom: string; bonus: number }[];
+  competences: { nom: string; bonus: number }[];
+  sens: string[];
+  perceptionPassive: number;
+  langues: string[];
+  /** Fraction telle qu'on la lit : « 1/8 », « 2 ». */
+  fp: string;
+  px: number;
+  traits: { nom: string; texte: string }[];
+  actions: { nom: string; texte: string }[];
+  reactions: { nom: string; texte: string }[];
+}
+
+export const modificateur = (score: number): number => Math.floor((score - 10) / 2);
+export const signe = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`);

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { base, exporterMonde, importerMonde, MondeDejaPresent } from "../../core/stockage";
 import { renvoisDe } from "../../core/monde";
 import type { Entite, Monde } from "../../core/types";
+import { a } from "../../gen/francais";
 import { Carnet, Fil } from "../composants/Carnet";
 import { LienCarnet, Vignette } from "../composants/Liens";
 import { CaseVide } from "../composants/Renvoi";
@@ -40,7 +41,7 @@ export function PageSommaire() {
         <span>Séance <b>{monde.seanceEnCours}</b></span>
         {lieu && (
           <span>
-            Groupe à <b>{lieu.nom}</b>
+            Groupe <b>{a(lieu)}</b>
           </span>
         )}
       </div>
@@ -67,7 +68,7 @@ export function PageSommaire() {
       </div>
       {lieu && (
         <>
-          <h2 className="espace">Croisés à {lieu.nom}</h2>
+          <h2 className="espace">Croisés {a(lieu)}</h2>
           <div className="croises">
             {croises.map((p) => (
               <a key={p.id} className="croquis" href={routeVersHash({ ecran: "page", id: p.id })}>

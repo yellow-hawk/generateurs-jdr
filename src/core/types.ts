@@ -2,6 +2,8 @@
 // Une entité est une page du carnet ; un lien est un renvoi entre deux pages ;
 // une case vide est ce qu'une règle attend et qui n'existe pas encore.
 
+import type { Apparence, BlocStats, ChoixPnj, Element } from "./pnj";
+
 export const TYPES_ENTITE = [
   "pnj",
   "lieu",
@@ -26,6 +28,8 @@ export interface Fait {
   valeur: string;
   /** Visible en version MJ seulement. */
   mjSeul?: boolean;
+  /** Élément du PNJ que ce fait raconte : le MJ peut en tirer un autre. */
+  element?: Element;
 }
 
 /**
@@ -40,6 +44,12 @@ export interface DonneesEntite {
   faits?: Fait[];
   /** Vraie tant que la page a été créée depuis une case vide sans générateur. */
   vide?: boolean;
+  /** Choix du générateur de PNJ (MJ seul). */
+  pnj?: ChoixPnj;
+  /** De quoi dessiner le portrait (lot D5). Les joueurs la reçoivent sans les causes. */
+  apparence?: Apparence;
+  /** Bloc de stats 5e (MJ seul). */
+  stats?: BlocStats;
   [cle: string]: unknown;
 }
 
@@ -76,6 +86,8 @@ export interface Lien {
   detail?: string;
   /** Renvoi visible en version MJ seulement (secrets). */
   mjSeul?: boolean;
+  /** Règle du générateur qui a posé ce lien (« metier », « motivation », « secret »…). */
+  source?: string;
 }
 
 export interface CaseVide {
@@ -94,6 +106,10 @@ export interface CaseVide {
   natureLien: string;
   /** Case visible en version MJ seulement ; la page créée le sera aussi. */
   mjSeul?: boolean;
+  /** Rôle attendu, pour le générateur (« acheteur », « apprenti »…). Sinon il est déduit du libellé. */
+  role?: string;
+  /** Règle du générateur qui a posé cette case. */
+  source?: string;
 }
 
 export interface Monde {

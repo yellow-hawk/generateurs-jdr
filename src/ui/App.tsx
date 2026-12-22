@@ -1,10 +1,13 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chargerExempleSiVide } from "../core/exemple";
-import { ouvrirPage, remplirCase } from "../core/monde";
+import { annulerDernier, creerPageVide, ouvrirPage, remplirCase } from "../core/monde";
 import { base } from "../core/stockage";
-import type { CaseVide, TypeEntite } from "../core/types";
+import type { CaseVide, Entite, TypeEntite } from "../core/types";
 import type { ContenuMonde, Vue } from "../core/vue";
+import { creerPnj, regenererElement, remplirCasePnj, type OptionsPnj } from "../gen/pnj/actions";
+import { ContrainteImpossible } from "../gen/pnj/erreurs";
+import { AtelierContexte, metiersPossibles, preparerApercu, type Atelier } from "./atelier";
 import { BarrePhrase } from "./composants/BarrePhrase";
 import { MarquePages } from "./composants/MarquePages";
 import { CarnetContexte, donneesPourVue, hashVersRoute, routeVersHash, type EtatCarnet, type Route } from "./contexte";
@@ -17,6 +20,10 @@ import { Filtres } from "./svg/Filtres";
 
 const CLE_VUE = "generateurs-jdr/vue";
 const CLE_MONDE = "generateurs-jdr/monde";
+/** Temps mort après une création : la seconde frappe d'un double P ne crée pas une autre page. */
+const REPOS_MS = 600;
+/** Pages où P crée un habitant même sans case vide. */
+const ACCUEILLE: readonly TypeEntite[] = ["lieu", "donjon", "faction"];
 /** Touches qui remplissent la première case vide du type sur la page affichée. */
 const TOUCHES_CASE: Record<string, TypeEntite> = { p: "pnj", l: "lieu", r: "rencontre" };
 
@@ -25,6 +32,8 @@ export function App() {
   const [route, setRoute] = useState<Route>(() => hashVersRoute(location.hash));
   const [vue, setVue] = useState<Vue>(() => (localStorage.getItem(CLE_VUE) === "mj" ? "mj" : "joueurs"));
   const [phrase, setPhrase] = useState<string>();
+  /** Message bref (annulation, tirage refusé). */
+  const [avis, setAvis] = useState<string>();
 
   useEffect(() => {
     void chargerExempleSiVide(base).then(async (premier) => {
@@ -88,6 +97,7 @@ export function App() {
   }, []);
 
   const basculerVue = useCallback(() => {
+    setAvis(undefined);
     setPhrase(undefined); // la phrase du MJ ne reste pas à l'écran devant les joueurs
     setVue((v) => {
       const n = v === "mj" ? "joueurs" : "mj";
@@ -97,17 +107,55 @@ export function App() {
   }, []);
 
   const creationEnCours = useRef(false);
+  /** Un seul geste d'écriture à la fois, puis un court repos. */
+  const ecrire = useCallback((geste: () => Promise<unknown>, repos = REPOS_MS) => {
+    if (creationEnCours.current) return;
+    creationEnCours.current = true;
+    setAvis(undefined);
+    void geste()
+      .catch((e: unknown) => {
+        if (!(e instanceof ContrainteImpossible)) console.error(e);
+        setAvis(e instanceof ContrainteImpossible ? e.message : "Rien n'a été écrit : une erreur est survenue.");
+      })
+      .finally(() => setTimeout(() => (creationEnCours.current = false), repos));
+  }, []);
+  const ouvrir = useCallback((e: Entite | undefined) => e && aller({ ecran: "page", id: e.id }), [aller]);
   const creerIci = useCallback(
-    (c: CaseVide) => {
-      if (creationEnCours.current) return;
-      creationEnCours.current = true;
-      void remplirCase(base, c.id)
-        .then((e) => e && aller({ ecran: "page", id: e.id }))
-        .finally(() => {
-          creationEnCours.current = false;
-        });
-    },
-    [aller],
+    (c: CaseVide) => ecrire(() => (c.type === "pnj" ? remplirCasePnj(base, c.id) : remplirCase(base, c.id)).then(ouvrir)),
+    [ecrire, ouvrir],
+  );
+  const creerPnjLibre = useCallback((o: OptionsPnj) => mondeId && ecrire(() => creerPnj(base, mondeId, o).then(ouvrir)), [ecrire, mondeId, ouvrir]);
+  const annuler = useCallback(() => {
+    if (!mondeId) return;
+    ecrire(async () => {
+      const g = await annulerDernier(base, mondeId);
+      // Le message ne nomme pas la page : elle peut être réservée au MJ.
+      setAvis(!g ? "Rien à annuler." : g.retirer.entites.length ? "Dernière création annulée." : "Dernier tirage annulé.");
+      const partie = g && hashVersRoute(location.hash);
+      if (partie?.ecran === "page" && g?.retirer.entites.includes(partie.id)) aller(g.retour ? { ecran: "page", id: g.retour } : { ecran: "sommaire" });
+    }, 0);
+  }, [aller, ecrire, mondeId]);
+  useEffect(() => {
+    if (!avis) return;
+    const t = setTimeout(() => setAvis(undefined), 6000);
+    return () => clearTimeout(t);
+  }, [avis]);
+
+  const atelier = useMemo<Atelier | null>(
+    () =>
+      contenu
+        ? {
+            apercu: (o) => preparerApercu(contenu, vue, o),
+            metiersPossibles: (o) => metiersPossibles(contenu, o),
+            creerPnj: creerPnjLibre,
+            creerPage: (type, nom, page) =>
+              ecrire(() =>
+                creerPageVide(base, contenu.monde.id, type, nom, page && { a: page.id, nature: "attache", libelle: "page ajoutée", libelleInverse: `ajoutée depuis ${page.nom}` }).then(ouvrir),
+              ),
+            regenerer: (id, element) => ecrire(() => regenererElement(base, id, element), 0),
+          }
+        : null,
+    [contenu, creerPnjLibre, ecrire, ouvrir, vue],
   );
 
   // Raccourcis clavier : 1 à 5, /, V, Échap, et P / L / R pour la première case vide.
@@ -117,6 +165,13 @@ export function App() {
       if (e.key === "Escape") {
         setPhrase(undefined);
         (document.activeElement as HTMLElement | null)?.blur();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
+        // Dans un champ, Ctrl+Z reste celui du texte.
+        if ((e.target as HTMLElement).closest("input, textarea")) return;
+        e.preventDefault();
+        if (!e.repeat) annuler();
         return;
       }
       // e.repeat : une touche maintenue ne compte qu'une fois.
@@ -146,11 +201,12 @@ export function App() {
         const surPage = route.ecran === "page" ? route.id : route.ecran === "sommaire" ? monde.lieuDuGroupe : undefined;
         const c = cases.find((x) => x.surEntite === surPage && x.type === type);
         if (c) creerIci(c);
+        else if (type === "pnj" && surPage && ACCUEILLE.includes(donnees.entites.get(surPage)?.type ?? "pnj")) creerPnjLibre({ page: surPage });
       }
     };
     document.addEventListener("keydown", surTouche);
     return () => document.removeEventListener("keydown", surTouche);
-  }, [aller, basculerVue, creerIci, donnees, route, vue]);
+  }, [aller, annuler, basculerVue, creerIci, creerPnjLibre, donnees, route, vue]);
 
   if (!donnees || routeInterdite) {
     return <div className="chargement">Ouverture du carnet…</div>;
@@ -161,6 +217,7 @@ export function App() {
 
   return (
     <CarnetContexte.Provider value={etat}>
+      <AtelierContexte.Provider value={atelier}>
       <Filtres />
       <main className={`carnet vue-${vue}`}>
         <MarquePages />
@@ -184,8 +241,13 @@ export function App() {
           </div>
         )}
         <div className="annonce" aria-live="polite">
-          {phrase ? "Phrase notée : l'analyse arrive au lot D4." : ""}
+          {phrase ? "Phrase notée : l'analyse arrive au lot D4." : (avis ?? "")}
         </div>
+        {avis && (
+          <div className="avis" aria-hidden="true">
+            {avis}
+          </div>
+        )}
         <BarrePhrase
           onEnvoi={(t) => {
             setPhrase(t);
@@ -193,6 +255,7 @@ export function App() {
           }}
         />
       </main>
+      </AtelierContexte.Provider>
     </CarnetContexte.Provider>
   );
 }

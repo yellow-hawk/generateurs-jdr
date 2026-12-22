@@ -1,8 +1,12 @@
 import { renvoisDe, type RenvoiLu } from "../../core/monde";
 import type { Entite, TypeEntite } from "../../core/types";
 import { pageReservee } from "../../core/vue";
+import type { Element } from "../../core/pnj";
+import { de } from "../../gen/francais";
+import { useAtelier } from "../atelier";
 import { Carnet, Fil } from "../composants/Carnet";
 import { TexteRiche } from "../composants/Liens";
+import { FicheStats5e } from "../composants/FicheStats5e";
 import { CaseVide, Renvoi } from "../composants/Renvoi";
 import { routeVersHash, useCarnet } from "../contexte";
 
@@ -19,6 +23,15 @@ const GROUPES: Record<TypeEntite, string> = {
 };
 const ORDRE: TypeEntite[] = ["lieu", "faction", "pnj", "objet", "donjon", "rencontre", "carte", "amelioration"];
 
+/** Ce que tire le bouton « Autre » de chaque ligne. */
+const AUTRE: Record<Element, string> = {
+  nom: "un autre nom",
+  passe: "un autre passé, avec le secret qui en découle",
+  motivation: "une autre motivation",
+  secret: "un autre secret né du même passé",
+  maniere: "une autre façon de parler",
+};
+
 /** Page d'une entité : texte à gauche, renvois et cases vides à droite. */
 export function PageEntite({ entite }: { entite: Entite }) {
   const { entites, liens, cases, vue, aller } = useCarnet();
@@ -29,6 +42,15 @@ export function PageEntite({ entite }: { entite: Entite }) {
   // Le lieu parent sert au fil d'Ariane.
   const parent = visibles.find((r) => r.autre.type === "lieu" && ["vit-a", "se-trouve-a"].includes(r.lien.nature))?.autre;
   const d = entite.donnees;
+  const atelier = useAtelier();
+  const retirer = vue === "mj" && d.pnj && atelier ? (e: Element) => atelier.regenerer(entite.id, e) : undefined;
+
+  // Pour un PNJ, le texte tient à côté du portrait.
+  const paragraphes = d.texte?.map((t, i) => (
+    <p key={i}>
+      <TexteRiche texte={t} />
+    </p>
+  ));
 
   const gauche = (
     <>
@@ -52,6 +74,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
               <TexteRiche texte={d.resume} />
             </div>
           )}
+          {entite.type === "pnj" && paragraphes}
         </div>
         {entite.type === "pnj" && (
           // Emplacement du portrait plume et lavis (lot D5).
@@ -63,15 +86,11 @@ export function PageEntite({ entite }: { entite: Entite }) {
       {d.vide && (
         <div className="page-vide">
           <p>
-            Page créée vide. Les générateurs la rempliront (lots D2 et D3), en tenant compte de ses renvois.
+            Page créée vide. Le générateur de ce type arrive plus tard (lieux, donjons, rencontres et trésors : lot D3).
           </p>
         </div>
       )}
-      {d.texte?.map((t, i) => (
-        <p key={i}>
-          <TexteRiche texte={t} />
-        </p>
-      ))}
+      {entite.type !== "pnj" && paragraphes}
       {entite.type === "amelioration" && <DetailAmelioration e={entite} />}
       {entite.type === "carte" && (
         <p>
@@ -81,18 +100,35 @@ export function PageEntite({ entite }: { entite: Entite }) {
         </p>
       )}
       {d.faits && d.faits.length > 0 && (
-        <dl className="faits">
+        <dl className={retirer ? "faits avec-tirage" : "faits"}>
           {d.faits.map((f) => (
             <div key={f.libelle} className={f.mjSeul ? "fait-mj" : undefined}>
               <dt>{f.libelle}</dt>
-              <dd>{f.valeur}</dd>
+              <dd>
+                <TexteRiche texte={f.valeur} />
+              </dd>
+              {f.element && retirer && (
+                <button type="button" className="autre" title={`Tirer ${AUTRE[f.element]}`} aria-label={`Tirer ${AUTRE[f.element]}`} onClick={() => retirer(f.element!)}>
+                  Autre
+                </button>
+              )}
             </div>
           ))}
         </dl>
       )}
+      {d.stats && <FicheStats5e stats={d.stats} />}
       {vue === "mj" && (
         <p className="origine">
           Écrite à la séance {entite.creeSeance}, graine {entite.graine}
+          {retirer && (
+            <>
+              {". "}
+              <button type="button" className="autre" onClick={() => retirer("nom")}>
+                Autre nom
+              </button>{" "}
+              <kbd>Ctrl</kbd> <kbd>Z</kbd> annule la dernière création ou le dernier tirage.
+            </>
+          )}
         </p>
       )}
     </>
@@ -101,7 +137,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
   const groupes = ORDRE.map((t) => [t, visibles.filter((r) => r.autre.type === t)] as const).filter(([, l]) => l.length);
   const droite = (
     <>
-      <Fil>Renvois de {entite.nom}</Fil>
+      <Fil>Renvois {de(entite)}</Fil>
       <div className="renvois">
         {groupes.map(([t, l]) => (
           <Groupe key={t} titre={GROUPES[t]} renvois={l} />
@@ -132,7 +168,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
       gauche={gauche}
       droite={droite}
       folios={[entite.folio, entite.folio + 1]}
-      titres={[entite.nom, `Renvois de ${entite.nom}`]}
+      titres={[entite.nom, `Renvois ${de(entite)}`]}
     />
   );
 }

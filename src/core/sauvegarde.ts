@@ -1,4 +1,5 @@
 // Lecture d'une sauvegarde : tout le fichier est vérifié avant la moindre écriture.
+import { ATTITUDES, CARACS, ELEMENTS, PEUPLES, RANGS } from "./pnj";
 import { TYPES_ENTITE, type SauvegardeMonde } from "./types";
 
 type Objet = Record<string, unknown>;
@@ -42,6 +43,89 @@ function verifierFragments(v: unknown, ou: string): void {
   });
 }
 
+function parmi(v: unknown, ou: string, valeurs: readonly string[]): void {
+  if (!valeurs.includes(texte(v, ou))) refuser(ou, `valeur inconnue (${String(v)})`);
+}
+function nombre(v: unknown, ou: string): void {
+  if (typeof v !== "number" || !Number.isFinite(v)) refuser(ou, "nombre attendu");
+}
+function textes(o: Objet, ou: string, champs: string[]): void {
+  for (const c of champs) texte(o[c], `${ou}.${c}`);
+}
+
+/** Choix d'un PNJ généré. `reference` contrôle que les pages visées existent. */
+function verifierPnj(v: unknown, ou: string, reference: (v: unknown, ou: string) => void): void {
+  const x = objet(v, ou);
+  if (x.version !== 1) refuser(`${ou}.version`, "version inconnue");
+  parmi(x.genre, `${ou}.genre`, ["f", "m"]);
+  parmi(x.peuple, `${ou}.peuple`, PEUPLES);
+  parmi(x.rang, `${ou}.rang`, RANGS);
+  parmi(x.attitude, `${ou}.attitude`, ATTITUDES);
+  textes(x, ou, ["prenom", "famille", "metier", "maniere", "alignement", "profil", "carrure"]);
+  facultatifs(x, ou, "string", ["role"]);
+  entier(x.age, `${ou}.age`, 1);
+  entier(x.niveauGroupe, `${ou}.niveauGroupe`, 1);
+  if (x.caseMetier !== undefined) entier(x.caseMetier, `${ou}.caseMetier`);
+  textes(objet(x.cheveux, `${ou}.cheveux`), `${ou}.cheveux`, ["couleur", "coupe"]);
+  for (const c of ["poste", "lieu", "faction", "origine"]) if (x[c] !== undefined) reference(x[c], `${ou}.${c}`);
+  for (const c of ["passe", "motivation", "secret"]) {
+    const o = objet(x[c], `${ou}.${c}`);
+    texte(o.id, `${ou}.${c}.id`);
+    if (o.cible !== undefined) reference(o.cible, `${ou}.${c}.cible`);
+  }
+  liste(x.relations, `${ou}.relations`).forEach((r, i) => {
+    const o = objet(r, `${ou}.relations[${i}]`);
+    reference(o.id, `${ou}.relations[${i}].id`);
+    texte(o.regle, `${ou}.relations[${i}].regle`);
+  });
+  for (const [cle, n] of Object.entries(objet(x.tirages, `${ou}.tirages`))) {
+    parmi(cle, `${ou}.tirages`, ELEMENTS);
+    entier(n, `${ou}.tirages.${cle}`);
+  }
+}
+
+function verifierApparence(v: unknown, ou: string): void {
+  const a = objet(v, ou);
+  parmi(a.peuple, `${ou}.peuple`, PEUPLES);
+  parmi(a.genre, `${ou}.genre`, ["f", "m"]);
+  nombre(a.age, `${ou}.age`);
+  nombre(a.ageHumain, `${ou}.ageHumain`);
+  texte(a.carrure, `${ou}.carrure`);
+  textes(objet(a.cheveux, `${ou}.cheveux`), `${ou}.cheveux`, ["couleur", "coupe"]);
+  textes(objet(a.tenue, `${ou}.tenue`), `${ou}.tenue`, ["texte", "pigment"]);
+  for (const c of ["marques", "objets"])
+    liste(a[c], `${ou}.${c}`).forEach((d, i) => {
+      const o = objet(d, `${ou}.${c}[${i}]`);
+      textes(o, `${ou}.${c}[${i}]`, ["texte", "cause"]);
+      parmi(o.source, `${ou}.${c}[${i}].source`, ["metier", "passe", "secret"]);
+      parmi(o.visible, `${ou}.${c}[${i}].visible`, ["joueurs", "mj"]);
+    });
+}
+
+function verifierStats(v: unknown, ou: string): void {
+  const b = objet(v, ou);
+  textes(b, ou, ["profil", "nature", "fp"]);
+  for (const c of ["vitesse", "maitrise", "perceptionPassive", "px"]) nombre(b[c], `${ou}.${c}`);
+  const ca = objet(b.ca, `${ou}.ca`);
+  nombre(ca.valeur, `${ou}.ca.valeur`);
+  facultatifs(ca, `${ou}.ca`, "string", ["detail"]);
+  const pv = objet(b.pv, `${ou}.pv`);
+  nombre(pv.moyenne, `${ou}.pv.moyenne`);
+  const des = objet(pv.des, `${ou}.pv.des`);
+  for (const c of ["nombre", "faces", "bonus"]) nombre(des[c], `${ou}.pv.des.${c}`);
+  const caracs = objet(b.caracs, `${ou}.caracs`);
+  for (const c of CARACS) nombre(caracs[c], `${ou}.caracs.${c}`);
+  for (const c of ["sens", "langues"]) liste(b[c], `${ou}.${c}`).forEach((t, i) => texte(t, `${ou}.${c}[${i}]`));
+  for (const c of ["sauvegardes", "competences"])
+    liste(b[c], `${ou}.${c}`).forEach((x, i) => {
+      const o = objet(x, `${ou}.${c}[${i}]`);
+      texte(o.nom, `${ou}.${c}[${i}].nom`);
+      nombre(o.bonus, `${ou}.${c}[${i}].bonus`);
+    });
+  for (const c of ["traits", "actions", "reactions"])
+    liste(b[c], `${ou}.${c}`).forEach((x, i) => textes(objet(x, `${ou}.${c}[${i}]`), `${ou}.${c}[${i}]`, ["nom", "texte"]));
+}
+
 function verifierDonnees(v: unknown, ou: string): void {
   const d = objet(v, ou);
   if (d.resume !== undefined) verifierFragments(d.resume, `${ou}.resume`);
@@ -52,6 +136,7 @@ function verifierDonnees(v: unknown, ou: string): void {
       texte(o.libelle, `${ou}.faits[${i}].libelle`);
       texte(o.valeur, `${ou}.faits[${i}].valeur`);
       facultatifs(o, `${ou}.faits[${i}]`, "boolean", ["mjSeul"]);
+      if (o.element !== undefined) parmi(o.element, `${ou}.faits[${i}].element`, ELEMENTS);
     });
   facultatifs(d, ou, "boolean", ["vide"]);
   facultatifs(d, ou, "string", ["phrase", "date", "heure", "bloque", "utilise", "ajoute", "statut"]);
@@ -61,6 +146,8 @@ function verifierDonnees(v: unknown, ou: string): void {
       if (paire.length !== 2) refuser(`${ou}.cache[${i}]`, "deux textes attendus");
       paire.forEach((t) => texte(t, `${ou}.cache[${i}]`));
     });
+  if (d.apparence !== undefined) verifierApparence(d.apparence, `${ou}.apparence`);
+  if (d.stats !== undefined) verifierStats(d.stats, `${ou}.stats`);
 }
 
 /** Vérifie qu'un objet lu dans un fichier est une sauvegarde complète et cohérente. */
@@ -108,12 +195,17 @@ export function lireSauvegarde(brut: unknown): SauvegardeMonde {
   const reference = (v: unknown, ou: string): void => {
     if (!pages.has(texte(v, ou))) refuser(ou, `page introuvable (${String(v)})`);
   };
+  // Les pages visées par un PNJ généré peuvent être plus loin dans le fichier : contrôle une fois toutes lues.
+  (s.entites as Objet[]).forEach((e, i) => {
+    const pnj = (e.donnees as Objet).pnj;
+    if (pnj !== undefined) verifierPnj(pnj, `entites[${i}].donnees.pnj`, reference);
+  });
   parcourir("liens", (o, ou) => {
     reference(o.de, `${ou}.de`);
     reference(o.vers, `${ou}.vers`);
     texte(o.nature, `${ou}.nature`);
     texte(o.libelle, `${ou}.libelle`);
-    facultatifs(o, ou, "string", ["libelleInverse", "detail"]);
+    facultatifs(o, ou, "string", ["libelleInverse", "detail", "source"]);
   });
   parcourir("cases", (o, ou) => {
     reference(o.surEntite, `${ou}.surEntite`);
@@ -121,6 +213,7 @@ export function lireSauvegarde(brut: unknown): SauvegardeMonde {
     plein(o.libelle, `${ou}.libelle`);
     texte(o.raison, `${ou}.raison`);
     texte(o.natureLien, `${ou}.natureLien`);
+    facultatifs(o, ou, "string", ["role", "source"]);
   });
   recents.forEach((r, i) => reference(r, `monde.recents[${i}]`));
   if (m.lieuDuGroupe !== undefined) reference(m.lieuDuGroupe, "monde.lieuDuGroupe");

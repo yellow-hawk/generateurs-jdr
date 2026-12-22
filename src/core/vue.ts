@@ -1,6 +1,7 @@
 // Ce que chaque version du carnet a le droit de voir.
 // Seul endroit où les secrets sont filtrés : l'interface ne reçoit que le résultat,
 // donc rien de réservé au MJ n'atteint la page en version joueurs.
+import type { Apparence, Detail } from "./pnj";
 import type { CaseVide, DonneesEntite, Entite, Fragment, Lien, Monde, Texte } from "./types";
 
 export type Vue = "joueurs" | "mj";
@@ -29,6 +30,13 @@ export function fragmentReserve(f: Fragment): boolean {
   return typeof f !== "string" && f.mjSeul === true;
 }
 
+/** Apparence vue par les joueurs : détails visibles seulement, sans leur cause ni leur source. */
+function apparencePublique(a: Apparence): Apparence {
+  const montrer = (l: Detail[]) => l.filter((x) => x.visible === "joueurs").map((x): Detail => ({ texte: x.texte, visible: "joueurs" }));
+  const { peuple, genre, age, ageHumain, carrure, cheveux, tenue } = a;
+  return { peuple, genre, age, ageHumain, carrure, cheveux, tenue, marques: montrer(a.marques), objets: montrer(a.objets) };
+}
+
 /** Contenu visible dans la version demandée. */
 export function filtrerPourVue(c: ContenuMonde, vue: Vue): ContenuMonde {
   if (vue === "mj") return c;
@@ -48,7 +56,8 @@ export function filtrerPourVue(c: ContenuMonde, vue: Vue): ContenuMonde {
       if (r.length) out.resume = r;
     }
     if (d.texte) out.texte = d.texte.map(filtrerTexte).filter((p) => p.length > 0);
-    if (d.faits) out.faits = d.faits.filter((f) => !f.mjSeul);
+    if (d.faits) out.faits = d.faits.filter((f) => !f.mjSeul && !citeReservee(f.valeur)).map(({ libelle, valeur }) => ({ libelle, valeur }));
+    if (d.apparence) out.apparence = apparencePublique(d.apparence);
     return out;
   };
 
