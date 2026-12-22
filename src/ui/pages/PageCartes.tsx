@@ -3,6 +3,7 @@ import { CarteSvg } from "../cartes/CarteSvg";
 import { Carnet, Fil } from "../composants/Carnet";
 import { LienCarnet } from "../composants/Liens";
 import { useCarnet } from "../contexte";
+import { useEcranBas } from "../ecran";
 
 /** Cartes du monde : relevé d'exploration, carte de guilde, un plan par donjon. */
 export function PageCartes({ id }: { id?: string }) {
@@ -10,7 +11,8 @@ export function PageCartes({ id }: { id?: string }) {
   const atelier = useGeneres();
   const liste = cartes();
   const active = liste.find((c) => c.id === id) ?? liste[0]!;
-  const dessin = active.dessiner?.();
+  const bas = useEcranBas();
+  const dessin = active.dessiner?.(bas);
   const donjon = active.donjon ? entites.get(active.donjon) : undefined;
   const page = active.page ? entites.get(active.page) : undefined;
 
@@ -44,7 +46,7 @@ export function PageCartes({ id }: { id?: string }) {
 
   const droite = (
     <>
-      <Fil>Cartes de {monde.nom} et de ses lieux</Fil>
+      <Fil>Cartes de {monde.nom.replace(/^L(?=a |es |e )/, "l")} et de ses lieux</Fil>
       <h3>Type de carte</h3>
       <div className="types">
         {liste.map((c) => (

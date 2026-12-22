@@ -77,7 +77,7 @@ const P: Peuplement[] = [
     boire: "trouvent l'eau au bruit", manger: "ramassent champignons et poissons aveugles", dormir: "dorment assis, le dos à la roche",
   },
   {
-    id: "bandits", nom: "des bandits", les: "les bandits", genre: "m", court: "bandits", conduite: "bande", faction: true, membres: ["bandit", "malfrat", "eclaireur", "berserker", "veteran", "gladiateur"], chefs: ["capitaine", "chef-malfrat", "gladiateur"],
+    id: "bandits", nom: "des bandits", les: "les bandits", genre: "m", court: "bandits", conduite: "bande", faction: true, membres: ["bandit", "malfrat", "eclaireur", "berserker", "veteran", "gladiateur"], chefs: ["capitaine", "chef-malfrat", "espion", "gladiateur"],
     lieux: { repaire: "l'endroit est fait pour qu'on n'y vienne pas par hasard", fort: "la route passe sous les murs, et la garnison est partie", mine: "une mine fermée, c'est un toit et des caches sans loyer", grotte: "la grotte tient vingt hommes et se surveille d'un seul rocher", temple: "les gens du pays croient le temple hanté, et eux entretiennent la rumeur" },
     piste: ["un berger fait demi-tour en vous voyant, et presse ses bêtes", "une branche fraîchement coupée barre la moitié du passage"],
     signes: ["Une table porte des cartes, des gobelets et une chandelle encore molle.", "Des ballots de laine s'entassent, leurs plombs de douane arrachés.", "Quelqu'un tousse derrière le mur, puis se tait.", "Un mot est écrit au charbon : « pas de feu après la ronde »."],
@@ -91,7 +91,7 @@ const P: Peuplement[] = [
     boire: "remplissent les gourdes à l'aube", manger: "ont des rations pour dix jours, et le savent", dormir: "dorment tout habillés",
   },
   {
-    id: "culte", nom: "un culte", les: "les cultistes", genre: "m", court: "cultistes", conduite: "culte", faction: true, membres: ["cultiste", "fanatique", "diablotin", "dretch", "molosse", "diable-barbu"], chefs: ["mage", "fanatique", "diable-barbele", "vrock"],
+    id: "culte", nom: "un culte", les: "les cultistes", genre: "m", court: "cultistes", conduite: "culte", faction: true, membres: ["cultiste", "fanatique", "diablotin", "dretch", "magmin", "molosse", "diable-barbu"], chefs: ["mage", "fanatique", "diable-barbele", "vrock"],
     lieux: { temple: "l'autel sert encore, pour un autre maître", tombeau: "ils veulent réveiller ou voler celui qui dort au fond", repaire: "ils ont besoin d'un lieu où l'on n'entend pas crier", grotte: "la roche porte un signe plus vieux que leur culte" },
     piste: ["un signe à la cendre est tracé sur chaque troisième arbre ou chaque troisième mur", "un chant à voix basse, puis un silence quand vous approchez"],
     signes: ["Des coulures de cire rouge descendent les marches.", "L'encens cache mal une odeur de sang.", "Des voix basses répètent la même phrase, sans reprendre haleine.", "Un cercle est tracé à la cendre, une seule trace de pas le coupe."],
@@ -175,7 +175,7 @@ const P: Peuplement[] = [
     boire: "boivent aux flaques", manger: "vivent des restes", dormir: "nichent dans les murs",
   },
   {
-    id: "profondeurs", nom: "des bêtes des profondeurs", les: "les bêtes", genre: "f", court: "bêtes des profondeurs", conduite: "embusque", voisin: true, membres: ["sombre-mante", "chauve-souris", "nuee-chauves", "grick", "rouilleur", "basilic", "scorpion"], chefs: ["roper", "otyugh", "basilic", "manteleur"],
+    id: "profondeurs", nom: "des bêtes des profondeurs", les: "les bêtes", genre: "f", court: "bêtes des profondeurs", conduite: "embusque", voisin: true, membres: ["sombre-mante", "chauve-souris", "nuee-chauves", "grick", "rouilleur", "basilic", "scorpion"], chefs: ["roper", "otyugh", "mimique", "basilic", "manteleur"],
     lieux: { grotte: "elles chassent là où la lumière s'arrête", mine: "les galeries ont ouvert un chemin depuis plus bas" },
     piste: ["une pièce de monnaie brille, seule, au milieu du passage", "vos voix ne reviennent pas : quelque chose mange l'écho"],
     signes: ["Une stalactite n'est pas de la même couleur que les autres.", "Des pièces de monnaie brillent, seules, au milieu du passage.", "Vos voix ne reviennent pas : quelque chose mange l'écho."],

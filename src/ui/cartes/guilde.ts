@@ -8,7 +8,7 @@ const W = 620;
 const H = 720;
 const X = (p: Pt): Point => [44 + p[0] * 540, 52 + p[1] * 620];
 
-export function dessinerGuilde(graine: string, c: CarteGuilde): Dessin {
+export function dessinerGuilde(graine: string, c: CarteGuilde, gros = 1): Dessin {
   const { region } = c;
   const main = (nom: string) => new Main(`${graine}/guilde/${nom}`);
   const f: El[] = []; // la feuille, posée un peu de travers
@@ -76,7 +76,7 @@ export function dessinerGuilde(graine: string, c: CarteGuilde): Dessin {
     } else if (r.sentier) trait(chemin(t), 1.2, { tirets: "3 4" });
     else trait(chemin(t), 2);
     // Pont : la route passe au-dessus de l'eau.
-    if (r.gue && !c.erreurs?.some((e) => e.sorte === "gue" && e.p === r.gue)) {
+    if (r.gue && c.ponts.includes(r.gue)) {
       const [x, y] = X(r.gue);
       const k = t.reduce((m, p, j) => (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(t[m]![0] - x, t[m]![1] - y) ? j : m), 0);
       const [a, b] = [t[Math.max(0, k - 1)]!, t[Math.min(t.length - 1, k + 1)]!];
@@ -112,44 +112,11 @@ export function dessinerGuilde(graine: string, c: CarteGuilde): Dessin {
     obstacles.push(boite(x - 12, y - 12, 24, 24));
   }
 
-  const et = new Etiqueteur(boite(38, 36, 544, 648), obstacles, main("etiquettes"));
-  const rose = (["564 590", "70 470", "564 330", "70 96", "300 640"] as const).map((s) => s.split(" ").map(Number) as [number, number]).find(([x, y]) => et.libre(boite(x - 26, y - 44, 52, 74), 4));
-  if (rose) {
-    const [x, y] = rose;
-    trait(`M${x} ${y - 25}L${x + 4} ${y - 4}L${x + 25} ${y}L${x + 4} ${y + 4}L${x} ${y + 25}L${x - 4} ${y + 4}L${x - 25} ${y}L${x - 4} ${y - 4}Z`, 1);
-    trait(`M${x + 4} ${y - 4}l9 -9l-9 5M${x + 4} ${y + 4}l9 9l-5 -9M${x - 4} ${y + 4}l-9 9l9 -5M${x - 4} ${y - 4}l-9 -9l5 9`, 0.7);
-    plein(`M${x},${y - 25}L${x + 4},${y - 4}L${x},${y}ZM${x + 25},${y}L${x + 4},${y + 4}L${x},${y}ZM${x},${y + 25}L${x - 4},${y + 4}L${x},${y}ZM${x - 25},${y}L${x - 4},${y - 4}L${x},${y}Z`);
-    f.push({ k: "texte", x, y: y - 30, lignes: ["N"], t: 14, police: "grav", anc: "middle", gras: true });
-    et.poser(boite(x - 26, y - 44, 52, 74), "N");
-  }
-
-  // ----- noms gravés
-  c.parcelles.forEach((p) => et.placer({ lignes: [p.nom], t: 14, police: "grav", gras: true, p: X(p.c), r: 2, centre: true, max: 30 }));
-  const ordre = [...region.points].sort((p, q) => rang(p.genre) - rang(q.genre));
-  for (const p of ordre) {
-    if (p.zone !== undefined) continue;
-    const grand = ["ville", "bourg"].includes(p.genre);
-    const nom = grand ? p.nom.toUpperCase() : p.nom;
-    const m = c.mentions[p.id];
-    const place = et.placer({ lignes: couper(nom, 22), t: grand ? 17 : 14, police: "grav", gras: true, p: X(p.p), r: 11 });
-    if (m && place) et.placer({ lignes: [m], t: 14, police: "grav", p: [(place.x0 + place.x1) / 2, (place.y0 + place.y1) / 2], r: (place.y1 - place.y0) / 2 - 2, max: 60, marge: 1 });
-  }
-  for (const { z, c: q, ry } of zones) {
-    const p = z.lieu ? region.points.find((l) => l.id === z.lieu) : undefined;
-    if (!p) continue;
-    for (const dy of [-ry * 1.12, ry * 1.12, 0]) if (et.placer({ lignes: [p.nom.toUpperCase()], t: 14, police: "grav", esp: 2, p: [q[0], q[1] + dy], r: 2, centre: true, max: 26 })) break;
-  }
-  for (const k of [0.16, 0.7, 0.45, 0.85]) if (et.placer({ lignes: [region.riviere.nom], t: 14, police: "grav", esp: 1.5, p: axe[Math.floor(axe.length * k)]!, r: 7, max: 22 })) break;
-  if (c.sure !== undefined) {
-    const t = net(region.routes[c.sure]!.trace.map(X));
-    for (const k of [0.55, 0.4, 0.7, 0.3]) if (et.placer({ lignes: ["route sûre"], t: 14, police: "grav", p: t[Math.floor(t.length * k)]!, r: 4, max: 40 })) break;
-  }
-
-  // ----- couche du MJ, placée avant les arbres pour leur prendre la place
+  // ----- cercles et flèches du MJ, avant les noms : aucun nom ne doit finir sous une flèche
   const mj: El[] = [];
-  if (c.erreurs) {
-    const m = main("mj");
-    const cercles = c.erreurs.map((e) => {
+  const m0 = main("mj");
+  const cercles = (c.erreurs ?? []).map((e) => {
+      const m = m0;
       const [x, y] = X(e.p);
       const r: [number, number] = e.sorte === "route" ? [46, 22] : e.sorte === "echelle" ? [70, 22] : [26, 21];
       if (e.sorte === "absent") mj.push({ k: "trait", d: m.plume([[x - 8, y - 7], [x + 8, y + 7]], { w: 2.8 }) + m.plume([[x + 7, y - 8], [x - 8, y + 8]], { w: 2.8 }), c: "garance" });
@@ -164,15 +131,58 @@ export function dessinerGuilde(graine: string, c: CarteGuilde): Dessin {
         const [ux, uy] = [(vx - x) / L, (vy - y) / L];
         const t = lisser([[x + ux * 27, y + uy * 23], [(x + vx) / 2 - uy * 14, (y + vy) / 2 + ux * 14], [vx - ux * 9, vy - uy * 9]], 3) as Point[];
         mj.push({ k: "trait", d: tirets(m, t, { w: 1.9, trait: 14, blanc: 4 }) + m.plume([[vx - ux * 18 - uy * 7, vy - uy * 18 + ux * 7], [vx - ux * 5, vy - uy * 5], [vx - ux * 18 + uy * 7, vy - uy * 18 - ux * 7]], { w: 2 }) + m.plume([[vx - 5, vy - 5], [vx + 5, vy + 5]], { w: 2.4 }) + m.plume([[vx + 5, vy - 5], [vx - 5, vy + 5]], { w: 2.4 }), c: "garance" });
-        for (const b of boitesTrace(t, 3)) et.eviter(b);
-        et.eviter(boite(vx - 8, vy - 8, 16, 16));
+        for (const b of boitesTrace(t, 3)) obstacles.push(b);
+        obstacles.push(boite(vx - 8, vy - 8, 16, 16));
       }
       return { e, x, y, r };
     });
+
+  const et = new Etiqueteur(boite(38, 36, 544, 648), obstacles, main("etiquettes"), gros);
+  const rose = (["564 590", "70 470", "564 330", "70 96", "300 640"] as const).map((s) => s.split(" ").map(Number) as [number, number]).find(([x, y]) => et.libre(boite(x - 26, y - 44, 52, 74), 4));
+  if (rose) {
+    const [x, y] = rose;
+    trait(`M${x} ${y - 25}L${x + 4} ${y - 4}L${x + 25} ${y}L${x + 4} ${y + 4}L${x} ${y + 25}L${x - 4} ${y + 4}L${x - 25} ${y}L${x - 4} ${y - 4}Z`, 1);
+    trait(`M${x + 4} ${y - 4}l9 -9l-9 5M${x + 4} ${y + 4}l9 9l-5 -9M${x - 4} ${y + 4}l-9 9l9 -5M${x - 4} ${y - 4}l-9 -9l5 9`, 0.7);
+    plein(`M${x},${y - 25}L${x + 4},${y - 4}L${x},${y}ZM${x + 25},${y}L${x + 4},${y + 4}L${x},${y}ZM${x},${y + 25}L${x - 4},${y + 4}L${x},${y}ZM${x - 25},${y}L${x - 4},${y - 4}L${x},${y}Z`);
+    f.push({ k: "texte", x, y: y - 30, lignes: ["N"], t: 14, police: "grav", anc: "middle", gras: true });
+    et.poser(boite(x - 26, y - 44, 52, 74), "N");
+  }
+
+  // ----- noms gravés
+  et.sacres = region.points.filter((p) => p.zone === undefined).map((p) => boite(X(p.p)[0] - 12, X(p.p)[1] - 12, 24, 24));
+  c.parcelles.forEach((p) => et.placer({ lignes: [p.nom], t: 14, police: "grav", gras: true, p: X(p.c), r: 2, centre: true, max: 30 }));
+  const ordre = [...region.points].sort((p, q) => rang(p.genre) - rang(q.genre));
+  for (const p of ordre) {
+    if (p.zone !== undefined) continue;
+    const grand = ["ville", "bourg"].includes(p.genre);
+    const nom = grand ? p.nom.toUpperCase() : p.nom;
+    const m = c.mentions[p.id];
+    const place = et.placer({ lignes: couper(nom, 22), t: grand ? 17 : 14, police: "grav", gras: true, p: X(p.p), r: 11, max: 70, trait: "encre" }) ?? et.placer({ lignes: couper(nom, 10), t: 14, police: "grav", gras: true, p: X(p.p), r: 11, trait: "encre" });
+    if (m && place) et.placer({ lignes: [m], t: 14, police: "grav", p: [(place.x0 + place.x1) / 2, (place.y0 + place.y1) / 2], r: (place.y1 - place.y0) / 2 - 2, max: 60, marge: 1 });
+  }
+  for (const { z, c: q, ry } of zones) {
+    const p = z.lieu ? region.points.find((l) => l.id === z.lieu) : undefined;
+    if (!p) continue;
+    for (const dy of [-ry * 1.12, ry * 1.12, 0]) if (et.placer({ lignes: [p.nom.toUpperCase()], t: 14, police: "grav", esp: 2, p: [q[0], q[1] + dy], r: 2, centre: true, max: 26 })) break;
+  }
+  for (const k of [0.16, 0.7, 0.45, 0.85]) if (et.placer({ lignes: [region.riviere.nom], t: 14, police: "grav", esp: 1.5, p: axe[Math.floor(axe.length * k)]!, r: 7, max: 22 })) break;
+  if (c.sure !== undefined) {
+    const t = net(region.routes[c.sure]!.trace.map(X));
+    for (const k of [0.55, 0.4, 0.7, 0.3]) if (et.placer({ lignes: ["route sûre"], t: 14, police: "grav", p: t[Math.floor(t.length * k)]!, r: 4, max: 40 })) break;
+  }
+
+  // ----- écrits du MJ, avant les arbres pour leur prendre la place
+  if (cercles.length) {
     et.sacres.push(...cercles.map((q) => boite(q.x - q.r[0] * 0.8, q.y - q.r[1] * 0.8, q.r[0] * 1.6, q.r[1] * 1.6)));
+    const { sacres } = et;
     for (const { e, x, y, r } of cercles) {
       const coupes = [30, 24, 19, 38].map((n) => [...couper(e.titre, n), ...couper(e.verite, n)]);
-      et.auPlusPres({ lignes: [], t: 14, police: "texte", gras: true, c: "garance", p: [x, y], r: Math.min(...r), trait: "garance" }, coupes);
+      const d = { t: 14, police: "texte", gras: true, c: "garance", p: [x, y] as Point, r: Math.min(...r), trait: "garance" } as const;
+      et.sacres = sacres;
+      if (et.auPlusPres(d, coupes)) continue;
+      // Carte chargée : le trait peut passer sur un autre cercle ; en dernier recours, le titre seul (le détail est sur la page de droite).
+      et.sacres = [];
+      if (!et.auPlusPres(d, coupes)) et.auPlusPres(d, [couper(e.titre, 30), couper(e.titre, 16), couper(e.titre, 10)]);
     }
   }
 

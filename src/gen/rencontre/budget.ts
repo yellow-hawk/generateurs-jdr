@@ -2,7 +2,7 @@
 // Aucun multiplicateur de nombre : les PX des créatures s'additionnent.
 import type { Alea } from "../../core/alea";
 import type { Difficulte, Groupe } from "../../core/donjon";
-import { CREATURE, type Creature } from "./bestiaire";
+import { CREATURE, type Conduite, type Creature } from "./bestiaire";
 
 /** PX par personnage, niveaux 1 à 10 : faible, modérée, élevée. */
 export const BUDGET_PX: Record<number, [number, number, number]> = {
@@ -90,3 +90,10 @@ export function composer(alea: Alea, c: Composition): Groupe[] | undefined {
 
 /** Plus haut total de PX qu'on puisse réunir dans ce budget. */
 export const meilleur = (c: Composition): number => compositions(c).reduce((m, g) => Math.max(m, pxDe(g)), 0);
+
+/** Façon d'agir d'un groupe : celle du peuplement s'il a quelqu'un pour la porter, sinon celle du plus grand nombre. */
+export function conduiteDe(groupes: readonly { id: string; n: number }[], duPeuplement: Conduite): Conduite {
+  const la = groupes.map((g) => CREATURE[g.id]!);
+  if (la.some((x) => x.conduite === duPeuplement)) return duPeuplement;
+  return CREATURE[[...groupes].sort((x, y) => y.n - x.n || CREATURE[y.id]!.px - CREATURE[x.id]!.px)[0]!.id]!.conduite;
+}

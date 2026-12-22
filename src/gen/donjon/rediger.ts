@@ -144,8 +144,8 @@ export function ecrireDonjon(d: DemandePage): DonjonEcrit {
     { titre: "Occupé", texte: `${donjon.eres.at(-1)!.texte}.` },
     { titre: "Écologie", texte: `${donjon.occupants.find((o) => o.role === "principal")!.ecologie}.` },
     { titre: "Danger", texte: `Cinq niveaux, de l'entrée au fond. ${combats.length} salles occupées sur ${donjon.salles.length}, jusqu'à ${LIBELLE_DIFFICULTE.elevee} au fond (${Math.max(...combats.map((s) => s.combat!.px)).toLocaleString("fr-FR")} PX).` },
-    { titre: "Au fond", texte: `${occupantsDe(donjon.salles.find((s) => s.fonction === MODELES[donjon.type].coeur.id)!) ?? "personne"}, et ${donjon.salles.flatMap((s) => s.butin?.magie ?? []).map((id) => OBJET[id]!.nom).join(", ").toLowerCase()} dans tout le lieu.` },
-    { titre: "Taille", texte: `${LIBELLE_TAILLE[donjon.taille]} : ${donjon.salles.length} salles, ${combats.reduce((s, x) => s + nombreDe(x.combat!.groupes), 0)} créatures.` },
+    { titre: "Au fond", texte: `${capitale(occupantsDe(donjon.salles.find((s) => s.fonction === MODELES[donjon.type].coeur.id)!) ?? "personne")}. Objets magiques du lieu : ${donjon.salles.flatMap((s) => s.butin?.magie ?? []).map((id) => OBJET[id]!.nom).join(", ").toLowerCase()}.` },
+    { titre: "Taille", texte: `${capitale(LIBELLE_TAILLE[donjon.taille])} : ${donjon.salles.length} salles, ${combats.reduce((s, x) => s + nombreDe(x.combat!.groupes), 0)} créatures.` },
   ].map((r) => ({ ...r, mjSeul: true }));
   return { nom, donnees, liens, cases, donjon, regles };
 }

@@ -33,6 +33,8 @@ export interface CarteGuilde {
   lieues: number;
   /** Parcelles que la guilde exploite, coloriées à la main. */
   parcelles: { c: Pt; rx: number; ry: number; nom: string }[];
+  /** Ponts et gués imprimés : les mêmes pour tout le monde. */
+  ponts: Pt[];
   /** MJ seulement. */
   erreurs?: Erreur[];
 }
@@ -128,6 +130,7 @@ export function carteGuilde(contenu: ContenuMonde, vue: Vue): CarteGuilde {
     titre: monde.nom, sousTitre: bois ? "relevé des coupes et des chemins" : domaines.has("mine") ? "relevé des mines et des chemins" : domaines.has("peage") ? "routes, ponts et péages" : "villes, routes et relais", editeur: capitale(nomGuilde),
     vente: `vendu au comptoir${siege ? ` ${avec("de", citer({ nom: siege.nom, type: "lieu" }))}` : ""}, ${prix}`,
     region: { ...region, routes: imprimees, points: region.points.filter((p) => !p.reserve), galeries: [] }, mentions, ...(sure ? { sure: imprimees.indexOf(sure) } : {}), lieues: 3, parcelles,
+    ponts: imprimees.flatMap((r) => (r.gue && !(r === gue && gardees.some((e) => e.sorte === "gue")) ? [r.gue] : [])),
   };
   if (vue === "mj") rendu.erreurs = gardees;
   return rendu;

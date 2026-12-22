@@ -248,7 +248,7 @@ ajouter("ettercap", "ettercap", ["ettercap", "ettercaps"], "foret souterrain", "
   Multiattack: "Une morsure et une griffe.", Bite: "La cible est empoisonnée jusqu'au prochain tour de l'ettercap.", "Web Strand": "Sauvegarde de Dextérité DD 12, une créature de taille G ou moins à 9 m. Échec : entravée jusqu'à la destruction du fil (CA 10, 5 PV, craint le feu).", Reel: "Tire vers lui, de 7,50 m au plus, une créature prise dans son fil.",
 });
 ajouter("grick", "grick", ["grick", "gricks"], "souterrain", "embusque", 2, { Multiattack: "Une attaque de bec et une de tentacules.", Tentacles: "La cible de taille M ou moins est agrippée (évasion DD 12)." });
-ajouter("harpie", "harpy", ["harpie", "harpies", "f"], "montagne lande ruine", "mort-malin", 4, {
+ajouter("harpie", "harpy", ["harpie", "harpies", "f"], "montagne lande ruine", "predateur", 4, {
   "Luring Song": "Concentration. Humanoïdes et géants à 90 m : sauvegarde de Sagesse DD 11. Échec : charmé, neutralisé, il marche vers elle par le plus court ; nouvelle sauvegarde à la fin de ses tours et avant un danger. Réussite : immunisé 24 heures.",
 });
 ajouter("mimique", "mimic", ["mimique", "mimiques", "f"], "ruine souterrain bourg", "embusque", 1, {

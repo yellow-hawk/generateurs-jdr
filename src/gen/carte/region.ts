@@ -20,6 +20,8 @@ export interface Zone {
 }
 export interface Point {
   id: string;
+  /** Graine de la page : la main du dessinateur en dépend, pas de l'identifiant, qui change d'une base à l'autre. */
+  graine: string;
   p: Pt;
   genre: GenreLieu;
   /** Type du donjon, s'il est connu : il choisit le symbole. */
@@ -48,11 +50,11 @@ export interface Region {
   galeries: { de: Pt; vers: Pt; texte: string }[];
 }
 
-const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const dist = (a: Pt, b: Pt) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
 
 /** Coins gardés libres : cartouche en haut à droite, légende en bas à gauche, échelle en bas à droite. */
 const COINS = (p: Pt) => (p[0] > 0.46 && p[1] < 0.22) || (p[0] < 0.34 && p[1] > 0.8) || (p[0] > 0.66 && p[1] > 0.9);
-const DEDANS = (p: Pt) => p[0] > 0.06 && p[0] < 0.9 && p[1] > 0.08 && p[1] < 0.92 && !COINS(p);
+const DEDANS = (p: Pt) => p[0] > 0.13 && p[0] < 0.87 && p[1] > 0.09 && p[1] < 0.92 && !COINS(p);
 
 /** Point de la polyligne le plus proche, avec sa normale. */
 export function surTrace(trace: Pt[], p: Pt): { p: Pt; d: number; n: Pt } {
@@ -173,7 +175,7 @@ export function regionDe(contenu: ContenuMonde): Region {
     const texte = texteDe(e).toLowerCase();
     const tags = carte.etiquettes({ ...e, donnees: { ...e.donnees } });
     const donjon = e.donnees.donjon?.type;
-    const base = { id: e.id, genre, nom: e.nom.split(",")[0]!, reserve: pageReservee(e), ...(donjon ? { donjon } : {}), ...(e.donnees.visite !== undefined ? { visite: e.donnees.visite } : {}) };
+    const base = { id: e.id, graine: e.graine, genre, nom: e.nom.split(",")[0]!, reserve: pageReservee(e), ...(donjon ? { donjon } : {}), ...(e.donnees.visite !== undefined ? { visite: e.donnees.visite } : {}) };
 
     // Un bois ou une lande prend une zone libre ; à défaut, on en ajoute une.
     if (genre === "foret" || genre === "lande") {
@@ -219,8 +221,8 @@ export function regionDe(contenu: ContenuMonde): Region {
     const p = meilleur(alea, (q) => {
       if (!DEDANS(q)) return 0;
       const libre = points.reduce((m, o) => Math.min(m, o.zone === undefined ? dist(o.p, q) : dist(o.p, q) + 0.04), 9);
+      if (libre < 0.12 || surTrace(trace, q).d < 0.028) return 0;
       const presque = routes.reduce((m, r) => Math.min(m, surTrace(r.trace, q).d), 9);
-      if (libre < 0.11 || surTrace(trace, q).d < 0.028) return 0;
       return Math.exp(affinite(q)) * (presque < 0.045 ? 0.15 : 1);
     });
     const pt: Point = { ...base, p };
@@ -257,7 +259,7 @@ export function regionDe(contenu: ContenuMonde): Region {
 function meilleur(alea: Alea, note: (p: Pt) => number): Pt {
   let r: { p: Pt; n: number } = { p: [0.5, 0.5], n: -1 };
   for (let k = 0; k < 420; k++) {
-    const p: Pt = [alea.entre(0.06, 0.9), alea.entre(0.08, 0.92)];
+    const p: Pt = [alea.entre(0.12, 0.88), alea.entre(0.08, 0.92)];
     const n = note(p);
     if (n > r.n && (n > 0 || r.n < 0)) r = { p, n };
   }

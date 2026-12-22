@@ -14,6 +14,7 @@ import { Carnet } from "../composants/Carnet";
 import { Creatures } from "../composants/FicheCreature";
 import { TexteRiche } from "../composants/Liens";
 import { useCarnet } from "../contexte";
+import { useEcranBas } from "../ecran";
 
 /** Dernière salle affichée, par donjon : on la retrouve en revenant sur la page. */
 const MEMOIRE = new Map<string, string>();
@@ -48,7 +49,8 @@ export function PageDonjon({ entite, renvois, fil }: { entite: Entite; renvois: 
     document.addEventListener("keydown", surTouche);
     return () => document.removeEventListener("keydown", surTouche);
   });
-  const dessin = useMemo(() => dessinerPlan(entite.graine, plan, vue === "mj", { courante }), [entite.graine, plan, vue, courante]);
+  const bas = useEcranBas();
+  const dessin = useMemo(() => dessinerPlan(entite.graine, plan, vue === "mj", { courante, h: bas ? 470 : 600 }), [entite.graine, plan, vue, courante, bas]);
   const s = d?.salles.find((x) => x.id === courante);
   const vueJoueurs = plan.salles.find((x) => x.id === courante);
 

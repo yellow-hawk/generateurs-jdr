@@ -4,7 +4,6 @@ import { casesSalle, type Case, type PlanVu, type SalleVue } from "../../core/do
 import { boite, chemin, couper, ellipse, Etiqueteur, largeur, Main, tirets, type Boite, type Dessin, type El, type Encre, type Point } from "./toile";
 
 const W = 620;
-const H = 720;
 const cle = (x: number, y: number) => y * 1000 + x;
 
 /** Contours d'un ensemble de cases, dans le sens où le sol est à droite. `mur(a, b)` : y a-t-il un mur entre deux cases ? */
@@ -53,14 +52,17 @@ export interface OptionsPlan {
   /** Salle affichée à côté : elle est entourée à l'ocre. */
   courante?: string;
   titre?: string;
+  /** Hauteur de la feuille : moins haute, le texte s'affiche plus grand. */
+  h?: number;
 }
 
 export function dessinerPlan(graine: string, plan: PlanVu, mj: boolean, o: OptionsPlan = {}): Dessin {
+  const H = o.h ?? 720;
   const main = (nom: string) => new Main(`${graine}/plan/${nom}`);
   const creuse = plan.type === "grotte" || plan.type === "mine";
   const haut = o.titre ? 62 : 26;
   // Le plan remplit la page, sans qu'une seule salle devienne énorme.
-  const c = Math.min((W - 70) / Math.max(plan.largeur, 6), (H - haut - 76) / Math.max(plan.hauteur, 6), 30);
+  const c = Math.min((W - (mj ? 150 : 70)) / Math.max(plan.largeur, 6), (H - haut - 76) / Math.max(plan.hauteur, 6), 30);
   const ox = (W - plan.largeur * c) / 2;
   const oy = haut + Math.max(0, (H - haut - 70 - plan.hauteur * c) / 2) + 8;
   const P = (x: number, y: number): Point => [ox + x * c, oy + y * c];
@@ -313,9 +315,12 @@ export function dessinerPlan(graine: string, plan: PlanVu, mj: boolean, o: Optio
   if (mj) {
     const z = Math.max(16, Math.min(22, c * 0.95));
     for (const s of plan.salles) {
-      const [cx, cy] = centre(s);
       const w = largeur(String(s.mj!.numero), z, "texte", true);
-      const b = boite(cx - w / 2, cy - z * 0.6, w, z * 1.15);
+      const place = ([x, y]: Point) => boite(x - w / 2, y - z * 0.6, w, z * 1.15);
+      const [mx, my] = centre(s);
+      // Au centre, sinon un peu à côté du signe qui s'y trouve.
+      const [cx, cy] = ([[0, 0], [0, -14], [0, 14], [-14, 0], [14, 0], [-14, -14], [14, -14], [-14, 14], [14, 14]] as Point[]).map(([i, j]): Point => [mx + i, my + j]).find((q) => et.libre(place(q), 0)) ?? [mx, my];
+      const b = place([cx, cy]);
       els.push({ k: "texte", x: cx, y: cy + z * 0.34, lignes: [String(s.mj!.numero)], t: z, police: "texte", anc: "middle", gras: true, ...(s.mj!.secrete ? { c: "garance" as const } : {}) });
       et.poser(b, String(s.mj!.numero));
       if (s.mj!.vue) els.push({ k: "trait", d: main(`vue-${s.id}`).plume(ellipse(cx, cy, w / 2 + 6, z * 0.72, 16), { w: 1.2, jit: 0.8 }) });

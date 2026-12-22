@@ -9,7 +9,7 @@ import {
 import { capitale, melanger, peser } from "../commun";
 import { ContrainteImpossible, type Alternative } from "../pnj/erreurs";
 import { CREATURE } from "../rencontre/bestiaire";
-import { budget, composer, niveauValide, PASSAGE, pxDe } from "../rencontre/budget";
+import { budget, composer, conduiteDe, niveauValide, PASSAGE, pxDe } from "../rencontre/budget";
 import { convient, PEUPLEMENT, PEUPLEMENTS, vivant, type Peuplement } from "../rencontre/peuplements";
 import { tirerPiege } from "../rencontre/pieges";
 import { EN_SALLE, ISSUES_COMMUNES } from "../rencontre/scenes";
@@ -456,14 +456,14 @@ export function genererDonjon(d: DemandeDonjon): Donjon {
       const groupes = composer(alea, { budget: limite, niveau, personnages, membres: t.p.membres, chefs: i === 0 && t.role !== "voisin" ? t.p.chefs : [], passage });
       if (!groupes) return;
       // Ceux qui sont là décident de la scène : trois chiens ne jouent pas aux dés.
-      const conduite = CREATURE[[...groupes].sort((x, y) => y.n - x.n || CREATURE[y.id]!.px - CREATURE[x.id]!.px)[0]!.id]!.conduite;
+      const conduite = conduiteDe(groupes, t.p.conduite);
       const E = EN_SALLE[conduite];
       // Le libellé dit la difficulté réelle, pas celle qu'on visait.
       const px = pxDe(groupes);
       const reelle = (["faible", "moderee", "elevee"] as const).find((x) => px <= budget(niveau, personnages, x))!;
       const role = t.role !== "voisin" && (t.p.chefs.includes(groupes[0]!.id) || (i === 0 && ["garde", "predateur"].includes(conduite))) ? "chef" : i === 1 && t.role === "principal" ? "guet" : "vie";
       const l = E[role].filter((x) => !activites.has(x));
-      const activite = alea.choisir(l.length ? l : E[role]);
+      const activite = alea.choisir(l.length ? l : E.vie.some((x) => !activites.has(x)) ? E.vie.filter((x) => !activites.has(x)) : E[role]);
       activites.add(activite);
       const issues = [E.issue, ISSUES_COMMUNES].map((x) => x.filter((y) => !activites.has(y))).find((x) => x.length) ?? E.issue;
       const issue = alea.choisir(issues);
@@ -479,6 +479,8 @@ export function genererDonjon(d: DemandeDonjon): Donjon {
     if (!o.eau) continue;
     const eau = proche(plan, o.salles[0]!, o.passage, (s) => !!s.eau);
     if (eau) o.eau = eau.id;
+    // Le plus gros ne passe pas la porte du dortoir : ils dorment dans l'antre.
+    if (!atteignables(plan, { largeur: o.passage, depuis: o.salles[0]! }).has(o.repos!)) o.repos = o.salles[0]!;
     if (o.vivres !== "dehors" && o.vivres !== o.salles[0]) o.vivres = proche(plan, o.salles[0]!, o.passage, (s) => !!plan.fonctions.get(s.id)!.vivres)?.id ?? "dehors";
     const nom = (id: string) => `${S.get(id)!.numero}. ${S.get(id)!.nom}`;
     const ils = p.genre === "f" ? "elles" : "ils";
@@ -583,14 +585,14 @@ export function genererDonjon(d: DemandeDonjon): Donjon {
   }
   for (const a of plan.acces)
     if (a.secret) S.get(a.salle)!.notes.push(`Second accès : ${a.nom.charAt(0).toLowerCase()}${a.nom.slice(1)}. Du dehors, Sagesse (Survie) DD ${a.secret.dd} pour le trouver : ${a.secret.indice}`);
-  for (const o of occupants) if (o.eau && o.role === "principal") S.get(o.eau)!.notes.push(`Eau : ${PEUPLEMENT[o.peuplement]!.les} y passent plusieurs fois par jour. En attendant ici, on les surprend par petits groupes`);
+  for (const o of occupants) if (o.eau && o.role === "principal" && !["gelee", "vermine"].includes(PEUPLEMENT[o.peuplement]!.conduite)) S.get(o.eau)!.notes.push(`Eau : ${PEUPLEMENT[o.peuplement]!.les} y passent plusieurs fois par jour. En attendant ici, on les surprend par petits groupes`);
 
   const naturel = bat.qui.startsWith("personne");
   return {
     version: 1, type, taille, niveau, personnages,
     batisseur: naturel ? "la nature" : bat.qui,
     eres: [
-      { titre: "À l'origine", texte: naturel ? `${capitale(bat.quand)}, ${bat.but}. ${bat.fin}` : `Bâti par ${bat.qui}, ${bat.quand}, ${bat.but}. ${bat.fin}` },
+      { titre: "À l'origine", texte: naturel ? `${capitale(bat.quand)}, ${bat.but}. ${bat.fin}` : `${type === "mine" ? "Creusée" : "Bâti"} par ${bat.qui}, ${bat.quand}, ${bat.but}. ${bat.fin}` },
       ...passes.map((x) => ({ titre: capitale(x.quand), texte: `${capitale(x.qui)} ${x.fait}` })),
       { titre: "Aujourd'hui", texte: `${capitale(principal.nom)} : ${principal.lieux[type]}` },
     ],
@@ -613,6 +615,7 @@ function usage(t: Tenue, s: Salle, o: Occupants): string {
   if (o.repos === s.id) return `${les} y dorment`;
   if (!vivant(t.p)) return `${les} y attendent, sans bouger, que quelqu'un entre`;
   if (s.eau) return `${les} y puisent leur eau`;
+  if (["gelee", "vermine"].includes(t.p.conduite)) return `${les} y viennent par les fentes, quand il y a quelque chose à manger`;
   return `${les} y passent leurs journées, entre l'antre et la sortie`;
 }
 

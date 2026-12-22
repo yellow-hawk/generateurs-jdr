@@ -143,7 +143,7 @@ export const EN_SALLE: Record<Conduite, { guet: string[]; vie: string[]; chef: s
     issue: ["Jeter un corps ou de la viande, et refermer la porte", "Tenir la lumière haute et reculer ensemble : c'est l'isolé qui est attaqué", "Accepter l'invitation, manger une bouchée, et demander à partir : la règle les oblige"],
   },
   predateur: {
-    guet: ["À l'affût, juste au-dessus du passage", "Retour de chasse : la route est barrée par une proie qu'on traîne"], vie: ["En plein sommeil, mais un œil reste ouvert", "En train de manger, avec un grognement à chaque pas de plus"], chef: ["Les petits sont au fond de la salle, et tout le reste compte moins", "La plus vieille bête ne chasse plus, mais personne ne l'approche"],
+    guet: ["À l'affût, juste au-dessus du passage", "Retour de chasse : la route est barrée par une proie qu'on traîne"], vie: ["En plein sommeil, mais un œil reste ouvert", "En train de manger, avec un grognement à chaque pas de plus"], chef: ["Les petits sont au fond de la salle, et tout le reste compte moins", "La plus vieille bête ne chasse plus, mais personne ne l'approche", "Un tas d'os et de sacs déchirés, et quelque chose de couché dessus"],
     issue: ["Jeter de la viande vers la sortie, et longer le mur", "Reculer sans courir : la place est défendue, personne ne sera poursuivi", "Sagesse (Dressage) DD 13 pour passer sans provoquer"],
   },
   vermine: {

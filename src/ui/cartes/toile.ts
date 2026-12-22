@@ -83,14 +83,15 @@ export interface DemandeEtiquette {
 export class Etiqueteur {
   readonly posees: Etiquette[] = [];
   readonly els: El[] = [];
-  private readonly grille = new Map<string, Boite[]>();
-  constructor(readonly cadre: Boite, readonly obstacles: Boite[], private readonly main: Main) {
+  private readonly grille = new Map<number, Boite[]>();
+  /** `k` : grossit les étiquettes quand la carte s'affiche petite. */
+  constructor(readonly cadre: Boite, readonly obstacles: Boite[], private readonly main: Main, private readonly k = 1) {
     for (const o of obstacles) this.ranger(o);
   }
 
-  private cles(b: Boite, marge = 0): string[] {
-    const out: string[] = [];
-    for (let i = Math.floor((b.x0 - marge) / 40); i <= Math.floor((b.x1 + marge) / 40); i++) for (let j = Math.floor((b.y0 - marge) / 40); j <= Math.floor((b.y1 + marge) / 40); j++) out.push(`${i},${j}`);
+  private cles(b: Boite, marge = 0): number[] {
+    const out: number[] = [];
+    for (let i = Math.floor((b.x0 - marge) / 40); i <= Math.floor((b.x1 + marge) / 40); i++) for (let j = Math.floor((b.y0 - marge) / 40); j <= Math.floor((b.y1 + marge) / 40); j++) out.push(i * 1000 + j);
     return out;
   }
   private ranger(b: Boite): void {
@@ -107,13 +108,14 @@ export class Etiqueteur {
   }
   libre(b: Boite, marge = 2): boolean {
     const m = Math.max(marge, 3);
-    return this.cles(b, m).every((c) => (this.grille.get(c) ?? []).every((o) => !touche(b, o, marge)));
+    for (const c of this.cles(b, m)) for (const o of this.grille.get(c) ?? []) if (touche(b, o, marge)) return false;
+    return true;
   }
 
   /** Essaie plusieurs coupes du même texte, et garde celle qui tombe le plus près. */
-  auPlusPres(d: DemandeEtiquette, coupes: string[][]): Etiquette | undefined {
+  auPlusPres(d: Omit<DemandeEtiquette, "lignes">, coupes: string[][]): Etiquette | undefined {
     const notes = coupes.map((lignes) => {
-      const b = this.chercher({ ...d, lignes });
+      const b = this.chercher({ ...d, t: d.t * this.k, lignes });
       return { lignes, n: b ? Math.hypot(Math.max(b.x0 - d.p[0], 0, d.p[0] - b.x1), Math.max(b.y0 - d.p[1], 0, d.p[1] - b.y1)) : Infinity };
     });
     const m = notes.reduce((x, y) => (y.n < x.n - 4 ? y : x));
@@ -121,7 +123,8 @@ export class Etiqueteur {
   }
 
   /** undefined : aucune place libre, l'étiquette est abandonnée. */
-  placer(d: DemandeEtiquette): Etiquette | undefined {
+  placer(demande: DemandeEtiquette): Etiquette | undefined {
+    const d = { ...demande, t: demande.t * this.k };
     const b = this.chercher(d);
     if (!b) return undefined;
     this.ecrire(d, b);
@@ -158,7 +161,7 @@ export class Etiqueteur {
   }
 
   /** Symboles qu'un trait de renvoi ne doit pas barrer. */
-  readonly sacres: Boite[] = [];
+  sacres: Boite[] = [];
   /** Trait de l'étiquette au point. null : il traverserait une autre étiquette ou un symbole. */
   private trait(b: Boite, p: Point, r: number): string | null {
     const x = Math.max(b.x0, Math.min(b.x1, p[0]));

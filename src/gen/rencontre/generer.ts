@@ -12,7 +12,7 @@ import { ContrainteImpossible, type Alternative } from "../pnj/erreurs";
 import { Carte, type GenreLieu } from "../pnj/lieux";
 import type { Regle } from "../regles";
 import { compter, CREATURE, type Terrain } from "./bestiaire";
-import { budget, composer, LIBELLE_DIFFICULTE, meilleur, niveauValide, nombreDe, pxDe } from "./budget";
+import { budget, composer, conduiteDe, LIBELLE_DIFFICULTE, meilleur, niveauValide, nombreDe, pxDe } from "./budget";
 import { PEUPLEMENT, PEUPLEMENTS, terrainsDe, type Peuplement } from "./peuplements";
 import { DISTANCES, EN_MARCHE, SCENES, TERRAINS } from "./scenes";
 
@@ -111,8 +111,7 @@ export function tirerRencontre(d: DemandeRencontre): ChoixRencontre {
   const groupes = composer(alea, base) ?? composer(alea, { ...base, membres: peuplement.membres, chefs: peuplement.chefs });
   if (!groupes) throw new ContrainteImpossible<ContraintesRencontre>("contraintes-incompatibles", "difficulte", `Une rencontre ${LIBELLE_DIFFICULTE[difficulte]} de niveau ${niveau} laisse ${b} PX : ${peuplement.nom} n'y tiennent pas.`, [{ libelle: "difficulté élevée", contraintes: { ...c, difficulte: "elevee" } }]);
 
-  // La façon d'agir est celle du plus grand nombre (un ogre avec des hobgobelins obéit).
-  const conduite = CREATURE[[...groupes].sort((x, y) => y.n - x.n || CREATURE[y.id]!.px - CREATURE[x.id]!.px)[0]!.id]!.conduite;
+  const conduite = conduiteDe(groupes, peuplement.conduite);
   const seule = nombreDe(groupes) === 1;
   const scenes = SCENES[conduite].filter((s) => (!s.ou || s.ou.includes(terrain)) && !(s.plusieurs && seule) && !(s.seule && !seule));
   const scene = pour("scene").choisir(scenes);

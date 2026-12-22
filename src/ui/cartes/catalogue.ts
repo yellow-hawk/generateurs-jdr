@@ -23,11 +23,18 @@ export interface CarteDispo {
   /** Donjon représenté. */
   donjon?: string;
   /** Absent : le donjon n'a pas encore de plan, ou les joueurs n'en ont rien vu. */
-  dessiner?: () => Dessin;
+  dessiner?: (bas?: boolean) => Dessin;
   /** Ce que la version joueurs ne montre pas (MJ seulement). */
   caches: [titre: string, texte: string][];
 }
 
+/** Un dessin par taille d'écran. */
+const parTaille = (f: (bas: boolean) => Dessin): ((bas?: boolean) => Dessin) => {
+  const r: Partial<Record<"bas" | "haut", Dessin>> = {};
+  return (bas = false) => (r[bas ? "bas" : "haut"] ??= f(bas));
+};
+/** Sur un écran bas, les cartes s'affichent aux quatre cinquièmes : les écritures grossissent d'autant. */
+const GROS = 1.17;
 const memo = <T>(f: () => T): (() => T) => {
   let r: { v: T } | undefined;
   return () => (r ??= { v: f() }).v;
@@ -56,22 +63,22 @@ export function cartesDe(contenu: ContenuMonde, vue: Vue): CarteDispo[] {
     {
       id: pageReleve?.id ?? "releve", sorte: "releve", titre: pageReleve?.nom ?? "Relevé d'exploration", ...(pageReleve ? { page: pageReleve.id } : {}),
       detail: "Dessiné à la plume au fil de la marche. Ratures, notes de marge, zones jamais vues laissées au crayon.",
-      dessiner: memo(() => {
+      dessiner: parTaille((bas) => {
         const r = region();
-        return dessinerReleve({ graine, region: r, notes: notesDeMarge(contenu, r), mj, secrets: occupes.filter((e) => !e.mjSeul).map((e) => ({ lieu: e.id, texte: occ(e).court })) });
+        return dessinerReleve({ k: bas ? GROS : 1, graine, region: r, notes: notesDeMarge(contenu, r), mj, secrets: occupes.filter((e) => !e.mjSeul).map((e) => ({ lieu: e.id, texte: occ(e).court })) });
       }),
       caches: mj
         ? [
             ...region().points.filter((p) => p.reserve).map((p): [string, string] => [p.nom, "les joueurs n'en ont pas entendu parler"]),
             ...region().galeries.map((g): [string, string] => ["Galerie cachée", g.texte.charAt(0).toLowerCase() + g.texte.slice(1)]),
-            ...occupes.map((e): [string, string] => [e.nom, `occupé par ${occ(e).nom}`]), ...notes(pageReleve),
+            ...occupes.map((e): [string, string] => [e.nom, `occupants : ${occ(e).nom}`]), ...notes(pageReleve),
           ]
         : [],
     },
     {
       id: pageGuilde?.id ?? "guilde", sorte: "guilde", titre: pageGuilde?.nom ?? (nomGuilde ? `Carte ${de(nomGuilde)}` : "Carte des Arpenteurs"), ...(pageGuilde ? { page: pageGuilde.id } : {}),
       detail: `Gravée, coloriée à la main, ${/\d+ p[ao]/.exec(guilde().vente)?.[0] ?? "vendue"} au comptoir.${mj ? " Elle ment là où ça arrange la guilde." : ""}`,
-      dessiner: memo(() => dessinerGuilde(graine, guilde())),
+      dessiner: parTaille((bas) => dessinerGuilde(graine, guilde(), bas ? GROS : 1)),
       caches: [...(guilde().erreurs ?? []).map((e): [string, string] => [e.titre, `${e.verite}. ${e.motif.charAt(0).toUpperCase()}${e.motif.slice(1)}. ${e.dd}`]), ...notes(pageGuilde)],
     },
   ];
@@ -84,7 +91,7 @@ export function cartesDe(contenu: ContenuMonde, vue: Vue): CarteDispo[] {
     out.push({
       id: p?.id ?? `plan-${e.id}`, sorte: "plan", titre: titreCarte, donjon: e.id, ...(p ? { page: p.id } : {}),
       detail: d ? `${d.salles.length} salles, de l'entrée vers le fond, ${d.explorees.length} explorée${d.explorees.length > 1 ? "s" : ""}. Plus de couches de lavis, plus de danger.` : plan ? "Relevé au pas, salle après salle." : "Pas encore de plan.",
-      ...(plan && plan.salles.length ? { dessiner: memo(() => dessinerPlan(e.graine, plan, mj, { titre: e.nom })) } : {}),
+      ...(plan && plan.salles.length ? { dessiner: parTaille((bas) => dessinerPlan(e.graine, plan, mj, { titre: e.nom, h: bas ? 600 : 720 })) } : {}),
       caches: d
         ? [
             ...d.passages.filter((x) => x.secret).map((x): [string, string] => [`Passage caché${x.secret!.trouve ? " (trouvé)" : ""}`, `${nomSalle(d, x.de)} vers ${nomSalle(d, x.vers)}, Intelligence (Investigation) DD ${x.secret!.dd}`]),
