@@ -33,8 +33,8 @@ export function fragmentReserve(f: Fragment): boolean {
 /** Apparence vue par les joueurs : détails visibles seulement, sans leur cause ni leur source. */
 function apparencePublique(a: Apparence): Apparence {
   const montrer = (l: Detail[]) => l.filter((x) => x.visible === "joueurs").map((x): Detail => ({ texte: x.texte, visible: "joueurs" }));
-  const { peuple, genre, age, ageHumain, carrure, cheveux, tenue } = a;
-  return { peuple, genre, age, ageHumain, carrure, cheveux, tenue, marques: montrer(a.marques), objets: montrer(a.objets) };
+  const { peuple, genre, age, ageHumain, carrure, cheveux, tenue, mine, visage } = a;
+  return { peuple, genre, age, ageHumain, carrure, cheveux, tenue, marques: montrer(a.marques), objets: montrer(a.objets), ...(mine ? { mine } : {}), ...(visage ? { visage } : {}) };
 }
 
 /** Contenu visible dans la version demandée. */

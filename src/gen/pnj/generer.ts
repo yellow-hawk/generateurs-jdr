@@ -837,6 +837,9 @@ export function retirer(contenu: ContenuMonde, entite: Entite, element: Element)
   const epuise = (quoi: string) => new ContrainteImpossible("element-epuise", "element", `Les tables n'ont pas d'autre ${quoi} qui convienne à ce PNJ.`);
   const y: ChoixPnj = { ...x, tirages: { ...x.tirages, [element]: n } };
   switch (element) {
+    case "visage":
+      // Le compteur suffit : le portrait se tire de la graine et de lui.
+      return y;
     case "nom":
       // Un parent garde le nom de famille.
       Object.assign(y, tirerNom(cx, x, alea, memeFamille(x) ? x.famille : undefined));

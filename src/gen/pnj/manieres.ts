@@ -1,5 +1,6 @@
 // Manières de parler : ce que le MJ joue à la table. Visibles des joueurs, donc jamais de secret ici.
-import type { Attitude, IdPeuple, Rang } from "../../core/pnj";
+import { hacher } from "../../core/alea";
+import type { Attitude, IdPeuple, Mine, Rang } from "../../core/pnj";
 
 export interface Maniere {
   id: string;
@@ -43,3 +44,18 @@ export const MANIERES: readonly Maniere[] = [
 export const MANIERES_PAR_ID: Record<string, Maniere> = Object.fromEntries(MANIERES.map((m) => [m.id, m]));
 
 export const LIBELLE_ATTITUDE: Record<Attitude, string> = { amicale: "Amicale", indifferente: "Indifférente", mefiante: "Méfiante", hostile: "Hostile" };
+
+/** Air que donne une façon de parler ; les autres suivent l'humeur. */
+const MINE_PAR_MANIERE: Record<string, Mine> = {
+  rire: "rieuse", menace: "narquoise", doux: "douce", prenom: "ouverte", gestes: "ouverte", sec: "fermee", lent: "songeuse", troisieme: "songeuse", bas: "fermee", question: "narquoise", ordres: "dure", precis: "calme", travaille: "lasse",
+};
+/** Chaque air va avec plusieurs attitudes : le visage ne donne pas l'attitude, qui reste au MJ. */
+const MINES_PAR_ATTITUDE: Record<Attitude, Mine[]> = {
+  amicale: ["ouverte", "douce", "calme", "songeuse", "rieuse"],
+  indifferente: ["calme", "lasse", "songeuse", "fermee", "douce"],
+  mefiante: ["fermee", "inquiete", "calme", "narquoise", "dure"],
+  hostile: ["dure", "fermee", "calme", "narquoise", "dure"],
+};
+export function mineDe(x: { maniere: string; attitude: Attitude }, graine: string): Mine {
+  return MINE_PAR_MANIERE[x.maniere] ?? MINES_PAR_ATTITUDE[x.attitude][hacher(`${graine}/mine`) % 5]!;
+}

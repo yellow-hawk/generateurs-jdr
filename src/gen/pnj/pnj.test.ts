@@ -336,7 +336,7 @@ describe("nouveau tirage d'un seul élément", () => {
         return { ...reste, ...change };
       };
       expect(garde(apres.choix)).toEqual(garde(avant.choix));
-      const cle = { nom: "prenom", maniere: "maniere", motivation: "motivation", passe: "passe", secret: "secret" }[element] as keyof ChoixPnj;
+      const cle = { nom: "prenom", maniere: "maniere", motivation: "motivation", passe: "passe", secret: "secret", visage: "tirages" }[element] as keyof ChoixPnj;
       expect(apres.choix[cle]).not.toEqual(avant.choix[cle]);
     }
     expect(changes).toBeGreaterThan(30);

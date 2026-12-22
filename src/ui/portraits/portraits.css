@@ -1,0 +1,40 @@
+/* Portraits à la plume et au lavis. Le dessin garde l'échelle 1 : les notes restent à 14 px. */
+.entete-page.avec-portrait { display: block; }
+.entete-page.avec-portrait > .entete-txt { display: block; }
+.page .entete-page.avec-portrait h1 { font-size: 34px; max-width: calc(100% - 352px); }
+.portrait { position: relative; float: right; width: 344px; height: 252px; margin: -14px -6px 0 10px; }
+.portrait > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.portrait ul { list-style: none; margin: 0; padding: 0; }
+.portrait li { position: absolute; left: 222px; width: 124px; font-family: var(--main); font-size: 14px; line-height: 16px; color: var(--encre); overflow-wrap: break-word; }
+.portrait li.frag-mj { color: var(--garance); }
+.portrait li > span { display: block; }
+.portrait .r0 { top: 4px; }
+.portrait .r1 { top: 88px; }
+.portrait .r2 { top: 172px; }
+.portrait li { cursor: default; }
+.portrait > .autre { position: absolute; left: 0; bottom: 0; background: var(--papier); }
+.portrait-vide { width: 150px; height: 150px; display: flex; align-items: center; justify-content: center; text-align: center; border: 1.5px dashed var(--crayon); border-radius: 46% 54% 50% 50%; color: var(--brun); font-family: var(--main); font-size: 14px; padding: 14px; }
+
+/* Sous 940 px de haut, le bloc de stats doit tenir : « On remarque… » laisse la place aux notes, qui disent la même chose. */
+@media (max-height: 940px) {
+  /* reste lu par les lecteurs d'écran ; le texte complet est aussi au survol de chaque note */
+  .avec-portrait .signes { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+}
+/* Écran bas (portable derrière l'écran du MJ) : le dessin rétrécit, les notes gardent leurs 14 px et gagnent en largeur. */
+@media (max-height: 800px) {
+  .page .entete-page.avec-portrait h1 { font-size: 28px; margin-bottom: 2px; }
+  .page .entete-page.avec-portrait .sous { margin-bottom: 4px; }
+  .page .entete-page.avec-portrait p { margin-bottom: 4px; }
+  .portrait { height: 200px; margin: -16px -6px -4px 10px; }
+  .portrait > svg { width: 273px; }
+  .portrait li { left: 178px; width: 166px; }
+  .portrait .r1 { top: 70px; }
+  .portrait .r2 { top: 136px; }
+}
+
+.apercu { position: relative; }
+.apercu > h2, .apercu > .sous { padding-right: 110px; }
+.apercu-tete { position: absolute; right: 0; top: -40px; }
+.vign-portrait { background: var(--papier-2); overflow: hidden; }
+.vign-portrait::before { display: none; }
+.vign-portrait img { display: block; mix-blend-mode: multiply; }

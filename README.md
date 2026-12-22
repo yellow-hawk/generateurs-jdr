@@ -30,7 +30,8 @@ npm run preview    # sert dist/ sur http://localhost:4173
 - `src/gen/pnj` : tables conditionnelles. `generer.ts` décide, `rediger.ts` écrit la page sans hasard, `actions.ts` touche la base. Contraintes impossibles : `ContrainteImpossible` (code et alternatives prêtes à l'emploi, `erreurs.ts`).
 - `src/gen/stats` : profils de PNJ du SRD 5.2.1, au format 2024. `ancien.ts` met à jour les carnets d'avant.
 - `src/gen/francais.ts` : accords, élisions, articles.
-- À venir : donjons, rencontres, trésors et cartes (D3), `src/phrase` (D4), portraits à partir de `donnees.apparence` (D5).
+- `src/gen/portraits` : portraits SVG tirés de `donnees.apparence`. `details.ts` relie chaque marque et chaque objet des tables à son dessin (`corps.ts` sur le buste, `croquis.ts` dans la marge) : une ligne ajoutée aux tables de `src/gen/pnj` demande une ligne ici, un test le vérifie. `src/ui/portraits` : affichage, filtres communs, vignettes mises en cache.
+- À venir : donjons, rencontres, trésors et cartes (D3), `src/phrase` (D4).
 
 Sauvegarde : boutons « Sauvegarder le carnet » et « Ouvrir une sauvegarde » sur le sommaire (fichier JSON).
 

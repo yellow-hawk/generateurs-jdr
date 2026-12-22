@@ -2,6 +2,7 @@
 // Il sert à voir le carnet rempli ; on peut le remplacer en important une sauvegarde.
 import { construireBloc } from "../gen/stats/bloc";
 import { sousGraine } from "./alea";
+import type { Apparence, Detail } from "./pnj";
 import type { BaseCarnet } from "./stockage";
 import type { CaseVide, DonneesEntite, Entite, Fragment, Lien, Monde, SauvegardeMonde, TypeEntite } from "./types";
 
@@ -11,6 +12,31 @@ const GRAINE = "BRULIS-0417";
 /** Morceau de texte réservé au MJ. */
 const mj = (texte: string): Fragment => ({ texte, mjSeul: true });
 
+/** Détail visible de tous, et détail que le MJ laisse trouver (portraits). */
+const vu = (texte: string, cause: string, source: Detail["source"] = "passe"): Detail => ({ texte, cause, source, visible: "joueurs" });
+const cache = (texte: string, cause: string): Detail => ({ texte, cause, source: "secret", visible: "mj" });
+
+/** Ce que montrent les portraits des PNJ écrits à la main : la même chose que leur texte. */
+const APPARENCES: Record<string, Apparence> = {
+  "odile-varenne": {
+    peuple: "humain", genre: "f", age: 46, ageHumain: 46, carrure: "robuste", cheveux: { couleur: "grisonnants", coupe: "noués sur la nuque" }, tenue: { texte: "un gilet de laine sur une chemise", pigment: "vessie" }, mine: "fermee",
+    marques: [vu("une cicatrice au sourcil", "un éclat de bois, du temps des radeaux"), cache("de la suie au col", "elle revient de la galerie")],
+    objets: [vu("un trousseau de clés à la ceinture", "l'auberge, chambre par chambre", "metier")],
+  },
+  frewin: {
+    peuple: "humain", genre: "m", age: 31, ageHumain: 31, carrure: "sec", cheveux: { couleur: "roux", coupe: "en bataille" }, tenue: { texte: "un manteau rapiécé, trempé jusqu'aux genoux", pigment: "indigo" }, mine: "inquiete",
+    marques: [], objets: [vu("un chapeau de paille", "le soleil sur la Sève", "metier"), vu("une corne pour appeler l'autre rive", "le bac", "metier")],
+  },
+  "bastien-lorge": {
+    peuple: "humain", genre: "m", age: 52, ageHumain: 52, carrure: "large, mal rasé", cheveux: { couleur: "noirs", coupe: "le crâne rasé" }, tenue: { texte: "un tablier sale sur une chemise", pigment: "sienne" }, mine: "dure",
+    marques: [vu("un nez cassé", "deux fois, en séparant des bateliers")], objets: [vu("un torchon sur l'épaule", "le comptoir", "metier"), vu("un cure-dent qui ne bouge jamais", "une vieille habitude")],
+  },
+  "nissa-galet": {
+    peuple: "gnome", genre: "f", age: 95, ageHumain: 25, carrure: "menue, peau grise", cheveux: { couleur: "blancs dès l'enfance", coupe: "tressés" }, tenue: { texte: "une cape de route", pigment: "melange" }, mine: "ouverte",
+    marques: [], objets: [vu("un ballot à tiroirs sur le dos", "tout ce qu'elle a à vendre", "metier")],
+  },
+};
+
 export function construireExemple(): SauvegardeMonde {
   const M = ID_MONDE_EXEMPLE;
   const entites: Entite[] = [];
@@ -19,6 +45,7 @@ export function construireExemple(): SauvegardeMonde {
   let folio = 10;
 
   const page = (id: string, type: TypeEntite, nom: string, donnees: DonneesEntite, creeSeance = 1, extra: Partial<Entite> = {}): void => {
+    if (APPARENCES[id]) donnees = { ...donnees, apparence: APPARENCES[id] };
     entites.push({ id, mondeId: M, type, nom, donnees, creeSeance, graine: sousGraine(GRAINE, `${type}/${id}`), folio, ...extra });
     folio += 2;
   };

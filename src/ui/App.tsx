@@ -16,6 +16,7 @@ import { PageCartes } from "./pages/PageCartes";
 import { PageEntite } from "./pages/PageEntite";
 import { PageNouvelle } from "./pages/PageNouvelle";
 import { PageSommaire } from "./pages/PageSommaire";
+import { DefsPortraits } from "./portraits/Portrait";
 import { Filtres } from "./svg/Filtres";
 
 const CLE_VUE = "generateurs-jdr/vue";
@@ -219,6 +220,7 @@ export function App() {
     <CarnetContexte.Provider value={etat}>
       <AtelierContexte.Provider value={atelier}>
       <Filtres />
+      <DefsPortraits />
       <main className={`carnet vue-${vue}`}>
         <MarquePages />
         <div className="ecran" key={routeVersHash(route)}>

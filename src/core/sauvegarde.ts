@@ -1,5 +1,5 @@
 // Lecture d'une sauvegarde : tout le fichier est vérifié avant la moindre écriture.
-import { ATTITUDES, CARACS, ELEMENTS, PEUPLES, RANGS, STATUTS } from "./pnj";
+import { ATTITUDES, CARACS, ELEMENTS, MINES, PEUPLES, RANGS, STATUTS } from "./pnj";
 import { TYPES_ENTITE, type SauvegardeMonde } from "./types";
 
 type Objet = Record<string, unknown>;
@@ -100,6 +100,8 @@ function verifierApparence(v: unknown, ou: string): void {
   texte(a.carrure, `${ou}.carrure`);
   textes(objet(a.cheveux, `${ou}.cheveux`), `${ou}.cheveux`, ["couleur", "coupe"]);
   textes(objet(a.tenue, `${ou}.tenue`), `${ou}.tenue`, ["texte", "pigment"]);
+  if (a.mine !== undefined) parmi(a.mine, `${ou}.mine`, MINES);
+  if (a.visage !== undefined) entier(a.visage, `${ou}.visage`);
   for (const c of ["marques", "objets"])
     liste(a[c], `${ou}.${c}`).forEach((d, i) => {
       const o = objet(d, `${ou}.${c}[${i}]`);

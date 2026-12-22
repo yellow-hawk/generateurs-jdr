@@ -10,7 +10,7 @@ import { construireBloc, tromperie } from "../stats/bloc";
 import { attenteDe } from "./attentes";
 import { choisirProfil, citable, empreinte, retirer, tirer, type Demande } from "./generer";
 import { Carte, LIBELLE_GENRE } from "./lieux";
-import { MANIERES_PAR_ID } from "./manieres";
+import { MANIERES_PAR_ID, mineDe } from "./manieres";
 import { METIERS, type Metier } from "./metiers";
 import { MOTIVATIONS_PAR_ID } from "./motivations";
 import { PASSES_PAR_ID, SECRETS, type Trace } from "./passes";
@@ -107,6 +107,8 @@ export function rediger(contenu: ContenuMonde, x: ChoixPnj, graine: string): Pnj
     carrure: x.carrure,
     cheveux: x.cheveux,
     tenue: { texte: m.tenue[0], pigment: m.tenue[1] },
+    mine: mineDe(x, graine),
+    ...(x.tirages.visage ? { visage: x.tirages.visage } : {}),
     marques: traces.filter(([t]) => t.sorte === "marque").map(([t, s]) => detail(t, s)),
     objets: [outil, ...traces.filter(([t]) => t.sorte === "objet").map(([t, s]) => detail(t, s))],
   };

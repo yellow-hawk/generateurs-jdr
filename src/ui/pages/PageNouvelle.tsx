@@ -14,6 +14,7 @@ import { Carnet, Fil } from "../composants/Carnet";
 import { LienCarnet, TexteRiche } from "../composants/Liens";
 import { CaseVide } from "../composants/Renvoi";
 import { useCarnet } from "../contexte";
+import { Vignette } from "../portraits/Vignette";
 
 const TYPES: [TypeEntite, string][] = [
   ["pnj", "PNJ"],
@@ -236,6 +237,9 @@ function VueApercu({ apercu, corriger }: { apercu: Apercu; corriger: (a: Alterna
   if (!entite) return <p className="discret">Cette page sera réservée au MJ.</p>;
   return (
     <div className="apercu">
+      <span className="apercu-tete">
+        <Vignette entite={entite} taille={96} />
+      </span>
       <h2 className="lave pnj">{entite.nom}</h2>
       <div className="sous">{entite.donnees.resume && <TexteRiche texte={entite.donnees.resume} />}</div>
       <div className="groupe">Règles appliquées</div>
