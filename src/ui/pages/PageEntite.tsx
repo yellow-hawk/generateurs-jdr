@@ -1,0 +1,177 @@
+import { renvoisDe, type RenvoiLu } from "../../core/monde";
+import type { Entite, TypeEntite } from "../../core/types";
+import { Carnet, Fil } from "../composants/Carnet";
+import { TexteRiche } from "../composants/Liens";
+import { CaseVide, Renvoi } from "../composants/Renvoi";
+import { useCarnet } from "../contexte";
+
+/** Titre des groupes de renvois, par type de la page visée. */
+const GROUPES: Record<TypeEntite, string> = {
+  lieu: "Lieux",
+  pnj: "Gens",
+  faction: "Factions",
+  objet: "Objets, trésors",
+  donjon: "Donjons",
+  rencontre: "Rencontres",
+  carte: "Cartes",
+  amelioration: "Améliorations",
+};
+const ORDRE: TypeEntite[] = ["lieu", "faction", "pnj", "objet", "donjon", "rencontre", "carte", "amelioration"];
+
+/** Page d'une entité : texte à gauche, renvois et cases vides à droite. */
+export function PageEntite({ entite }: { entite: Entite }) {
+  const { entites, liens, cases, aller } = useCarnet();
+  const renvois = renvoisDe(entite.id, liens, entites);
+  const secrets = renvois.filter((r) => r.lien.mjSeul);
+  const visibles = renvois.filter((r) => !r.lien.mjSeul);
+  const sesCases = cases.filter((c) => c.surEntite === entite.id);
+  // Le lieu parent sert au fil d'Ariane.
+  const parent = visibles.find((r) => r.autre.type === "lieu" && ["vit-a", "se-trouve-a"].includes(r.lien.nature))?.autre;
+  const d = entite.donnees;
+
+  const gauche = (
+    <>
+      <Fil>
+        <a href="#/sommaire">Sommaire</a>
+        {parent && (
+          <>
+            <span className="sep">/</span>
+            <LienFil e={parent} />
+          </>
+        )}
+        <span className="sep">/</span>
+        <span>{entite.nom}</span>
+      </Fil>
+      <div className="entete-page">
+        <div className="entete-txt">
+          <h1 className={`lave ${entite.type}`}>{entite.nom}</h1>
+          {d.resume && (
+            <div className="sous">
+              <TexteRiche texte={d.resume} />
+            </div>
+          )}
+        </div>
+        {entite.type === "pnj" && (
+          // Emplacement du portrait plume et lavis (lot D5).
+          <figure className="portrait-attente" aria-label="Portrait à venir">
+            <span>Portrait au lot D5</span>
+          </figure>
+        )}
+      </div>
+      {d.vide && (
+        <div className="page-vide">
+          <p>
+            Page créée vide. Les générateurs la rempliront (lots D2 et D3), en tenant compte de ses renvois.
+          </p>
+        </div>
+      )}
+      {d.texte?.map((t, i) => (
+        <p key={i}>
+          <TexteRiche texte={t} />
+        </p>
+      ))}
+      {entite.type === "amelioration" && <DetailAmelioration e={entite} />}
+      {entite.type === "carte" && (
+        <p>
+          <button type="button" className="trait" onClick={() => aller({ ecran: "cartes", id: entite.id })}>
+            Voir dans Cartes
+          </button>
+        </p>
+      )}
+      {d.faits && d.faits.length > 0 && (
+        <dl className="faits">
+          {d.faits.map((f) => (
+            <div key={f.libelle} className={f.mjSeul ? "mj-seul fait-mj" : undefined}>
+              <dt>{f.libelle}</dt>
+              <dd>{f.valeur}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="origine">
+        Écrite à la séance {entite.creeSeance}, graine {entite.graine}
+      </p>
+    </>
+  );
+
+  const groupes = ORDRE.map((t) => [t, visibles.filter((r) => r.autre.type === t)] as const).filter(([, l]) => l.length);
+  const droite = (
+    <>
+      <Fil>Renvois de {entite.nom}</Fil>
+      <div className="renvois">
+        {groupes.map(([t, l]) => (
+          <Groupe key={t} titre={GROUPES[t]} renvois={l} />
+        ))}
+        {secrets.length > 0 && (
+          <div className="mj-seul">
+            <div className="groupe">Secret, visible du MJ seul</div>
+            {secrets.map((r) => (
+              <Renvoi key={r.lien.id} renvoi={r} />
+            ))}
+          </div>
+        )}
+        {sesCases.length > 0 && (
+          <>
+            <div className="groupe">Cases vides</div>
+            {sesCases.map((c) => (
+              <CaseVide key={c.id} c={c} />
+            ))}
+          </>
+        )}
+        {!renvois.length && !sesCases.length && <p className="discret">Aucun renvoi pour l'instant.</p>}
+      </div>
+    </>
+  );
+
+  return (
+    <Carnet
+      gauche={gauche}
+      droite={droite}
+      folios={[entite.folio, entite.folio + 1]}
+      titres={[entite.nom, `Renvois de ${entite.nom}`]}
+    />
+  );
+}
+
+function Groupe({ titre, renvois }: { titre: string; renvois: RenvoiLu[] }) {
+  return (
+    <>
+      <div className="groupe">{titre}</div>
+      {renvois.map((r) => (
+        <Renvoi key={r.lien.id} renvoi={r} />
+      ))}
+    </>
+  );
+}
+
+function LienFil({ e }: { e: Entite }) {
+  return <a href={`#/page/${e.id}`}>{e.nom}</a>;
+}
+
+function DetailAmelioration({ e }: { e: Entite }) {
+  const d = e.donnees as Record<string, string | undefined>;
+  return (
+    <dl className="faits">
+      <div>
+        <dt>Bloqué</dt>
+        <dd>{d.bloque}</dd>
+      </div>
+      {d.utilise && (
+        <div>
+          <dt>Utilisé à la table</dt>
+          <dd>{d.utilise}</dd>
+        </div>
+      )}
+      {d.ajoute && (
+        <div>
+          <dt>Ajouté</dt>
+          <dd>{d.ajoute}</dd>
+        </div>
+      )}
+      <div>
+        <dt>Statut</dt>
+        <dd>{d.statut === "fait" ? "Fait" : "À traiter"}</dd>
+      </div>
+    </dl>
+  );
+}

@@ -1,0 +1,303 @@
+/* Carnet de voyage, encre et aquarelle (passation v3).
+   Corrections de la passation §6 : aucun texte au crayon ni à l'ocre, « Fait » à l'encre,
+   lavis du bouton indigo à 0,40, notes jamais sous 13 px (14 px en manuscrit). */
+
+:root {
+  --papier: #f2f2ec;
+  --papier-2: #e9e9e1;
+  --encre: #3a2c22;
+  --brun: #6b625a;
+  --crayon: #8b8a86; /* traits seulement, jamais du texte */
+  --trait: #cfcdc3;
+  --sienne: #a4542f;
+  --indigo: #33415e;
+  --vessie: #6f7f2c;
+  --ocre: #c99a3c; /* jamais du texte */
+  --garance: #a8274a; /* réservée au MJ */
+  --melange: #5c3a5a;
+  --texte: "Sitka Text", Charter, "Bitstream Charter", "Iowan Old Style", serif;
+  --titre: "Sitka Banner", "Sitka Heading", Charter, "Bitstream Charter", serif;
+  /* décision 2026-12-22 : Segoe Print / Ink Free, polices système (pas de police web) */
+  --main: "Segoe Print", "Ink Free", "TeX Gyre Chorus", cursive;
+  --grav: "Sitka Small", Charter, "Bitstream Charter", serif;
+  --grain: linear-gradient(rgba(242, 242, 236, 0.55), rgba(242, 242, 236, 0.55)), var(--grain-img);
+  --rayon: 4px 2px 5px 3px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--toile) #2a3142;
+  font-family: var(--texte);
+  color: var(--encre);
+  font-size: 15px;
+  line-height: 1.5;
+}
+#racine { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 12px 20px 62px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: progress; }
+:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+kbd {
+  font-family: var(--texte); font-size: 13px; line-height: 1.2;
+  border: 1px solid currentColor; border-radius: 3px 2px 4px 2px; padding: 0 4px;
+}
+.chargement { color: #d9d6cc; font-family: var(--main); font-size: 18px; }
+.annonce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* un pigment par type ; la couleur n'est jamais un aplat : toujours un lavis multiplié */
+.pnj { --c: var(--sienne); }
+.lieu, .carte { --c: var(--indigo); }
+.faction { --c: var(--melange); }
+.donjon, .rencontre { --c: var(--vessie); }
+.objet { --c: var(--ocre); }
+.secret { --c: var(--encre); }
+.mj, .amelioration { --c: var(--garance); }
+
+/* version joueurs : ce qui est réservé au MJ disparaît */
+.vue-joueurs .mj-seul { display: none !important; }
+
+/* ---------- le carnet ---------- */
+.carnet {
+  position: relative;
+  width: min(1380px, 100%);
+  height: min(840px, calc(100vh - 74px));
+  min-height: 560px;
+}
+.ecran { display: grid; grid-template-columns: 1fr 22px 1fr; height: 100%; min-height: 0; }
+.page {
+  background: var(--grain), var(--papier);
+  padding: 24px 34px 40px;
+  position: relative;
+  display: flex; flex-direction: column;
+  min-height: 0; overflow: hidden; isolation: isolate;
+}
+.page .contenu { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; padding-right: 4px; }
+.page.g { border-radius: 2px 0 0 2px; box-shadow: inset -18px 0 22px -20px rgba(40, 30, 20, .45), -1px 1px 0 #d8d6cc, -3px 3px 0 #e6e4da; }
+.page.d { border-radius: 0 2px 2px 0; box-shadow: inset 18px 0 22px -20px rgba(40, 30, 20, .45), 1px 1px 0 #d8d6cc, 3px 3px 0 #e6e4da; padding-right: 70px; }
+.dos { background: linear-gradient(90deg, #e7e6de, #c9c7bd 50%, #e7e6de); position: relative; }
+.dos::before { content: ""; position: absolute; left: 50%; top: 40px; bottom: 40px; border-left: 1.5px dashed #9c958a; transform: translateX(-1px); opacity: .6; }
+.folio { position: absolute; bottom: 10px; font-size: 14px; color: var(--brun); font-family: var(--main); }
+.page.g .folio { left: 34px; }
+.page.d .folio { right: 70px; }
+
+/* ---------- marque-pages : bandes d'essai de couleur déchirées ---------- */
+.onglets { position: absolute; right: -30px; top: 26px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.onglet {
+  position: relative; width: 58px; padding: 16px 0 18px; border: 0; background: none;
+  writing-mode: vertical-rl; transform: rotate(180deg); isolation: isolate;
+  font-family: var(--texte); font-weight: 600; font-size: 15px; color: var(--encre); text-align: center;
+  display: flex; align-items: center; gap: 8px; max-height: 210px;
+}
+.onglet .lib { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.onglet::before { content: ""; position: absolute; inset: 0; z-index: -1; background-color: var(--papier); -webkit-mask: var(--dechire) 0 0/100% 100%; mask: var(--dechire) 0 0/100% 100%; }
+.onglet::after { content: ""; position: absolute; inset: 3px 6px 3px 8px; z-index: -1; background: var(--c); opacity: .32; mix-blend-mode: multiply; -webkit-mask: var(--trait-v) 0 0/100% 100%; mask: var(--trait-v) 0 0/100% 100%; }
+.onglet:hover::after { opacity: .45; }
+.onglet[aria-current="page"] { transform: rotate(180deg) translateX(-12px); }
+.onglet[aria-current="page"]::after { opacity: .62; }
+.onglet kbd { font-weight: 400; }
+.onglet .pastille {
+  display: inline-block; color: #fff; background: var(--garance); border-radius: 48% 52% 45% 55%;
+  width: 22px; height: 22px; line-height: 22px; text-align: center; font-size: 13px;
+  writing-mode: horizontal-tb; transform: rotate(180deg);
+}
+
+/* ---------- typographie ---------- */
+.fil { font-size: 13px; color: var(--brun); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.fil a { color: var(--encre); text-decoration: none; border-bottom: 1px solid var(--crayon); }
+.fil .sep { color: var(--brun); }
+h1, h2, h3 { font-family: var(--titre); font-weight: 600; }
+h1 { font-size: 40px; line-height: 1.05; margin: 0 0 6px; letter-spacing: -.005em; }
+h2 { font-size: 21px; margin: 0 0 8px; }
+h3 { font-size: 16px; margin: 0 0 6px; }
+p { margin: 0 0 10px; max-width: 64ch; }
+.sous { color: var(--brun); margin-bottom: 14px; }
+.discret { color: var(--brun); font-size: 14px; }
+.espace { margin-top: 18px; }
+.astuce { font-size: 14px; color: var(--brun); margin-top: 12px; }
+.fort { color: inherit; font-weight: 600; }
+
+/* titre de page : lavis du pigment de son type */
+.lave { position: relative; display: inline-block; z-index: 0; padding: 0 .1em; align-self: flex-start; }
+.lave::before { content: ""; position: absolute; left: -.25em; right: -.3em; bottom: .02em; height: .62em; z-index: -1; background: var(--c); opacity: .3; mix-blend-mode: multiply; -webkit-mask: var(--trait-h) 0 0/100% 100%; mask: var(--trait-h) 0 0/100% 100%; }
+
+/* pastille de type : une goutte */
+.m { display: inline-block; width: 15px; height: 15px; vertical-align: -2px; flex: none; background: var(--c); opacity: .75; -webkit-mask: var(--tache) 0 0/100% 100%; mask: var(--tache) 0 0/100% 100%; }
+
+/* lien : coup de pinceau sous le mot */
+a.l { color: inherit; text-decoration: none; font-weight: 600; position: relative; z-index: 0; white-space: nowrap; }
+a.l::before { content: ""; position: absolute; left: -3px; right: -3px; bottom: -1px; height: .62em; z-index: -1; background: var(--c); opacity: .4; mix-blend-mode: multiply; -webkit-mask: var(--trait-h) 0 0/100% 100%; mask: var(--trait-h) 0 0/100% 100%; }
+a.l:hover::before { opacity: .6; }
+a.l.secret::before { background: none; border-bottom: 1.5px solid var(--encre); height: auto; top: 0; -webkit-mask: none; mask: none; opacity: 1; }
+
+/* boutons */
+.aller, .trait { border: 1.5px solid var(--encre); background: transparent; border-radius: var(--rayon); padding: 3px 10px; font-size: 14px; white-space: nowrap; }
+.creer { position: relative; isolation: isolate; border: 1.5px solid var(--encre); border-radius: var(--rayon); padding: 6px 12px; font-weight: 600; font-size: 14px; background: transparent; white-space: nowrap; }
+.creer::before { content: ""; position: absolute; inset: 2px; z-index: -1; background: var(--c, var(--encre)); opacity: .35; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
+.creer kbd { margin-left: 6px; }
+
+/* ---------- renvois ---------- */
+.renvois { display: flex; flex-direction: column; }
+.rv { display: flex; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--trait); }
+.rv > div { flex: 1; min-width: 0; }
+.rv .bande { order: -1; align-self: stretch; width: 12px; flex: none; background: var(--c); opacity: .55; -webkit-mask: var(--trait-v) 0 0/100% 100%; mask: var(--trait-v) 0 0/100% 100%; }
+.rv .rel { font-size: 13px; color: var(--brun); }
+.rv .nom { font-weight: 600; font-size: 16px; }
+.rv .quoi { font-size: 14px; }
+.rv.mj .nom { color: var(--garance); }
+.groupe { font-family: var(--titre); font-weight: 600; font-size: 15px; margin: 12px 0 2px; color: var(--brun); }
+.renvois > .groupe:first-child { margin-top: 0; }
+/* case vide : cadre au crayon, rien de peint encore */
+.rv.vide .bande { background: none; opacity: 1; -webkit-mask: none; mask: none; border: 1.5px dashed var(--crayon); border-radius: 3px; }
+.rv.vide .nom { color: var(--brun); font-weight: 500; }
+
+/* emplacement de portrait (lot D5) : rond de papier lavé du pigment, initiales */
+.vign {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; position: relative; isolation: isolate;
+  border-radius: 50% 46% 52% 48%; background: var(--papier-2);
+  font-family: var(--titre); font-weight: 600; font-size: 14px; color: var(--encre);
+}
+.vign::before { content: ""; position: absolute; inset: 4px; z-index: -1; background: var(--c); opacity: .3; mix-blend-mode: multiply; -webkit-mask: var(--tache) 0 0/100% 100%; mask: var(--tache) 0 0/100% 100%; }
+
+/* ---------- sommaire ---------- */
+.grand-titre { font-size: 64px; line-height: .98; letter-spacing: -.015em; margin: 6px 0 12px; }
+.grand-titre.lave::before { height: .45em; bottom: .08em; opacity: .26; }
+.graine { display: flex; gap: 18px; align-items: baseline; margin: 6px 0 16px; font-size: 14px; color: var(--brun); flex-wrap: wrap; }
+.graine b { color: var(--encre); font-family: var(--titre); font-size: 18px; }
+.recent { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--trait); gap: 10px; min-height: 44px; }
+.recent .t { flex: 1; }
+.recent .acc { color: var(--brun); }
+.recent .q { font-size: 13px; color: var(--brun); }
+.croises { display: grid; grid-template-columns: repeat(4, 112px); gap: 20px; margin-bottom: 12px; }
+.croquis { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--encre); font-size: 14px; font-weight: 600; background: none; border: 0; padding: 0; text-align: center; }
+.croquis .vign { font-size: 26px; }
+.croquis.vide .cadre { width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed var(--crayon); border-radius: 46% 54% 50% 50%; font-size: 14px; color: var(--brun); }
+.croquis.vide > span:last-child { color: var(--brun); font-weight: 500; }
+/* index : nuancier du carnet, un essai de pigment par type */
+.index { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 16px; margin-bottom: 18px; }
+.idx { position: relative; isolation: isolate; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; padding: 10px 12px 8px; }
+.idx::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); opacity: .3; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
+.idx.secret::before { opacity: .14; }
+.idx .n { font-family: var(--titre); font-weight: 600; font-size: 26px; line-height: 1; grid-row: span 2; }
+.idx .q { font-weight: 600; font-size: 15px; }
+.idx .pig { font-family: var(--main); font-size: 14px; color: var(--brun); line-height: 1.25; }
+.alerte { position: relative; padding: 4px 0 4px 22px; }
+.alerte::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--garance); opacity: .5; -webkit-mask: var(--trait-v) 0 0/100% 100%; mask: var(--trait-v) 0 0/100% 100%; }
+.alerte p { margin: 0 0 6px; font-size: 14px; }
+.sauvegarde { margin-top: auto; padding-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sauvegarde .message { font-size: 13px; color: var(--brun); }
+
+/* ---------- page d'entité ---------- */
+.entete-page { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.entete-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.portrait-attente {
+  margin: 0; width: 150px; height: 150px; flex: none; display: flex; align-items: center; justify-content: center; text-align: center;
+  border: 1.5px dashed var(--crayon); border-radius: 46% 54% 50% 50%; color: var(--brun); font-family: var(--main); font-size: 14px; padding: 18px;
+}
+.page-vide { position: relative; padding: 4px 0 4px 22px; margin-bottom: 10px; }
+.page-vide::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; border: 1.5px dashed var(--crayon); border-radius: 3px; }
+.page-vide p { margin: 0; color: var(--brun); font-size: 14px; }
+.faits { position: relative; margin: 8px 0 10px; padding: 14px 4px 4px; font-size: 14px; }
+.faits::before { content: ""; position: absolute; left: -8px; right: -8px; top: 0; height: 9px; background: var(--c, var(--sienne)); opacity: .45; mix-blend-mode: multiply; -webkit-mask: var(--trait-h) 0 0/100% 100%; mask: var(--trait-h) 0 0/100% 100%; }
+.faits > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--trait); }
+.faits dt { font-weight: 600; }
+.faits dd { margin: 0; }
+.faits .fait-mj dt, .faits .fait-mj dd { color: var(--garance); }
+.origine { margin-top: auto; padding-top: 10px; font-size: 13px; color: var(--brun); }
+
+/* ---------- cartes ---------- */
+.carte-entete { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.carte-entete h2 { margin: 0; font-size: 24px; }
+.etat { font-size: 13px; font-weight: 600; padding: 1px 10px; position: relative; isolation: isolate; white-space: nowrap; }
+.etat::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); opacity: .32; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
+.etat.j { --c: var(--indigo); }
+.etat.mj { --c: var(--garance); color: var(--garance); }
+.carte-zone { flex: 1; min-height: 0; display: flex; justify-content: center; }
+.planche { height: 100%; width: auto; max-width: 100%; display: block; }
+/* étiquettes de carte : liseré papier partout (décision 2026-12-22), lisible même sur 5 couches de lavis */
+.etiquette { stroke: #f2f2ec; stroke-width: 3.2px; stroke-opacity: .85; paint-order: stroke; stroke-linejoin: round; fill: var(--encre); }
+.etiquette.main { font-family: var(--main); font-size: 18px; }
+.etiquette.mj-txt { font-family: var(--texte); font-weight: 600; font-size: 16px; fill: var(--garance); }
+.etiquette.note { font-family: var(--texte); font-size: 15px; fill: var(--brun); }
+.types { display: flex; flex-direction: column; margin-bottom: 14px; }
+.type { display: grid; grid-template-columns: 24px 1fr; gap: 2px 10px; text-align: left; border: 0; border-bottom: 1px solid var(--trait); background: none; padding: 9px 0; }
+.type .rond { width: 16px; height: 16px; border: 1.5px solid var(--encre); border-radius: 48% 52% 50% 50%; margin-top: 4px; }
+.type[aria-pressed="true"] .rond { background: var(--encre); box-shadow: inset 0 0 0 3px var(--papier); }
+.type b { font-weight: 600; font-size: 16px; }
+.type .d { grid-column: 2; font-size: 13px; color: var(--brun); }
+.cache-liste { font-size: 14px; margin: 0; padding: 0; list-style: none; }
+.cache-liste li { padding: 5px 0; border-bottom: 1px solid var(--trait); display: flex; gap: 8px; align-items: baseline; }
+.cache-liste b { font-weight: 600; color: var(--garance); }
+
+/* ---------- nouvelle page ---------- */
+.regles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+.champ { display: flex; flex-direction: column; gap: 5px; }
+.champ.plein-l { grid-column: 1 / -1; }
+.etiq { font-size: 13px; color: var(--brun); font-weight: 500; }
+.choix { display: flex; flex-wrap: wrap; gap: 6px; }
+.choix button { position: relative; isolation: isolate; border: 1px solid var(--crayon); background: transparent; border-radius: var(--rayon); padding: 4px 10px; font-size: 14px; }
+.choix button[aria-pressed="true"] { border: 1.5px solid var(--encre); font-weight: 600; }
+.choix button[aria-pressed="true"]::before { content: ""; position: absolute; inset: 1px; z-index: -1; background: var(--ocre); opacity: .5; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
+.saisie { font: inherit; border: 0; border-bottom: 1.5px solid var(--encre); background: transparent; padding: 4px 0; max-width: 420px; }
+.saisie::placeholder { color: var(--brun); font-family: var(--main); font-size: 14px; }
+.btn-gen { position: relative; isolation: isolate; margin-top: 16px; align-self: flex-start; border: 1.5px solid var(--encre); background: transparent; font-weight: 600; padding: 9px 16px; border-radius: var(--rayon); }
+.btn-gen::before { content: ""; position: absolute; inset: 2px; z-index: -1; background: var(--vessie); opacity: .45; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
+
+/* ---------- améliorations ---------- */
+.am { border-bottom: 1px solid var(--trait); padding: 10px 0; display: grid; grid-template-columns: 96px 1fr; gap: 4px 14px; font-size: 14px; }
+.am .quand { font-size: 13px; color: var(--brun); }
+.am .quand b { display: block; color: var(--encre); font-size: 14px; }
+.am .phrase { font-weight: 600; font-size: 15px; }
+.am .phrase a { color: inherit; text-decoration: none; }
+.am .k { color: var(--brun); }
+.am .statut { display: inline-block; font-size: 13px; font-weight: 600; padding: 0 8px; margin-left: 6px; color: var(--garance); border: 1px solid var(--garance); border-radius: var(--rayon); }
+/* « Fait » à l'encre : le vert de vessie ne passe pas en petit texte (§6) */
+.am .statut.ok { color: var(--encre); border-color: var(--vessie); }
+
+/* ---------- barre du bas : phrase unique + bascule joueurs / MJ ---------- */
+.barre { position: absolute; left: 50%; bottom: -54px; transform: translateX(-50%); width: min(1000px, 94%); display: flex; gap: 14px; align-items: center; }
+.phrase-barre {
+  flex: 1; transform: rotate(-.4deg); display: flex; align-items: center; gap: 12px;
+  background: var(--grain), var(--papier); padding: 9px 16px 9px 20px;
+  -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%;
+}
+.phrase-barre kbd { font-family: var(--titre); font-weight: 700; font-size: 17px; border: 1.5px solid var(--encre); padding: 0 8px; line-height: 1.3; }
+.phrase-barre input { flex: 1; border: 0; font: inherit; font-size: 16px; padding: 6px 0; background: transparent; outline: none; color: var(--encre); }
+.phrase-barre input::placeholder { color: var(--brun); font-family: var(--main); font-size: 15px; }
+.phrase-barre:focus-within { outline: 2px solid var(--indigo); outline-offset: -4px; }
+.phrase-barre .ctx { font-size: 13px; color: var(--brun); white-space: nowrap; }
+.phrase-barre button, .bascule-vue button { position: relative; isolation: isolate; border: 1.5px solid var(--encre); background: transparent; font-weight: 600; padding: 6px 14px; border-radius: var(--rayon); }
+.phrase-barre button::before { content: ""; position: absolute; inset: 2px; z-index: -1; background: var(--indigo); opacity: .4; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
+.bascule-vue { display: flex; gap: 6px; align-items: center; background: var(--grain), var(--papier); padding: 7px 12px; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; transform: rotate(.5deg); }
+.bascule-vue button { padding: 4px 10px; font-size: 14px; }
+.bascule-vue button[aria-pressed="true"]::before { content: ""; position: absolute; inset: 2px; z-index: -1; background: var(--indigo); opacity: .38; mix-blend-mode: multiply; -webkit-mask: var(--bande) 0 0/100% 100%; mask: var(--bande) 0 0/100% 100%; }
+.bascule-vue button.vmj[aria-pressed="true"] { color: var(--garance); border-color: var(--garance); }
+.bascule-vue button.vmj[aria-pressed="true"]::before { background: var(--garance); opacity: .28; }
+
+/* ---------- feuillet : feuille volante tenue par une bande de papier gommé ---------- */
+.feuillet {
+  position: absolute; top: 22px; right: 76px; width: calc(50% - 64px); max-height: calc(100% - 40px); overflow: auto;
+  background: var(--grain), #f7f7f3; box-shadow: 0 8px 26px rgba(30, 25, 20, .35);
+  padding: 22px 22px 18px; z-index: 6; transform: rotate(.5deg); isolation: isolate;
+}
+.feuillet::before { content: ""; position: absolute; top: -4px; left: 42%; width: 96px; height: 24px; background: var(--ocre); opacity: .42; transform: rotate(-3deg); -webkit-mask: var(--dechire) 0 0/100% 100%; mask: var(--dechire) 0 0/100% 100%; }
+@media (prefers-reduced-motion: no-preference) { .feuillet { animation: glisse .24s ease-out; } }
+@keyframes glisse { from { transform: translateY(-12px) rotate(.5deg); opacity: 0; } to { transform: rotate(.5deg); opacity: 1; } }
+.feuillet .tape { font-size: 15px; color: var(--brun); font-family: var(--main); margin-bottom: 6px; }
+.actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.actions button { border: 1.5px solid var(--encre); background: transparent; border-radius: var(--rayon); padding: 6px 11px; font-size: 14px; }
+
+/* ---------- petit écran : une page à la fois (version complète prévue plus tard) ---------- */
+@media (max-width: 900px) {
+  #racine { padding: 8px 8px 70px; align-items: stretch; }
+  .carnet { height: auto; }
+  .ecran { grid-template-columns: 1fr; }
+  .dos { display: none; }
+  .page.d { padding-right: 34px; }
+  .onglets { position: static; flex-direction: row; flex-wrap: wrap; margin-bottom: 6px; }
+  .onglet { writing-mode: horizontal-tb; transform: none; width: auto; padding: 6px 12px; }
+  .onglet[aria-current="page"] { transform: translateY(4px); }
+  .onglet .pastille { transform: none; }
+  .barre { position: fixed; bottom: 6px; }
+  .phrase-barre .ctx { display: none; }
+  .feuillet { width: auto; left: 12px; right: 12px; }
+}
