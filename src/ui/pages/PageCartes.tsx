@@ -1,14 +1,18 @@
+import { useGeneres } from "../atelier";
+import { CarteSvg } from "../cartes/CarteSvg";
 import { Carnet, Fil } from "../composants/Carnet";
-import { LienCarnet, TexteRiche } from "../composants/Liens";
+import { LienCarnet } from "../composants/Liens";
 import { useCarnet } from "../contexte";
-import { Planche } from "../svg/Planche";
 
-/** Cartes du monde. Lot D1 : liste, bascule joueurs/MJ et planche d'essai ; le dessin arrive au lot D3. */
+/** Cartes du monde : relevé d'exploration, carte de guilde, un plan par donjon. */
 export function PageCartes({ id }: { id?: string }) {
-  const { entites, vue, aller } = useCarnet();
-  const cartes = [...entites.values()].filter((e) => e.type === "carte").sort((a, b) => a.folio - b.folio);
-  const active = cartes.find((c) => c.id === id) ?? cartes[0];
-  const cache = (active?.donnees.cache as [string, string][] | undefined) ?? [];
+  const { monde, entites, vue, aller, basculerVue, cartes, montrer } = useCarnet();
+  const atelier = useGeneres();
+  const liste = cartes();
+  const active = liste.find((c) => c.id === id) ?? liste[0]!;
+  const dessin = active.dessiner?.();
+  const donjon = active.donjon ? entites.get(active.donjon) : undefined;
+  const page = active.page ? entites.get(active.page) : undefined;
 
   const gauche = (
     <>
@@ -18,43 +22,65 @@ export function PageCartes({ id }: { id?: string }) {
         <span>Cartes</span>
       </Fil>
       <div className="carte-entete">
-        <h2>{active?.nom ?? "Aucune carte"}</h2>
+        <h2>{active.titre}</h2>
         <span className={`etat ${vue === "mj" ? "mj" : "j"}`}>{vue === "mj" ? "Version MJ" : "Version joueurs"}</span>
       </div>
-      <div className="carte-zone">{active && <Planche carte={active} vue={vue} />}</div>
+      <div className="carte-zone">
+        {dessin ? (
+          <CarteSvg dessin={dessin} titre={active.titre} cle={active.id} />
+        ) : (
+          <div className="page-vide">
+            <p>{vue === "mj" ? "Ce donjon a été écrit à la main : il n'a pas encore de plan." : "Personne n'y est encore entré."}</p>
+            {vue === "mj" && donjon && (
+              <button type="button" className="creer donjon" onClick={() => atelier?.equiper(donjon.id)}>
+                Dessiner son plan
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </>
   );
 
   const droite = (
     <>
-      <Fil>Cartes de la Marche et de ses lieux</Fil>
+      <Fil>Cartes de {monde.nom} et de ses lieux</Fil>
       <h3>Type de carte</h3>
       <div className="types">
-        {cartes.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            className="type"
-            aria-pressed={c.id === active?.id}
-            onClick={() => aller({ ecran: "cartes", id: c.id })}
-          >
+        {liste.map((c) => (
+          <button key={c.id} type="button" className="type" aria-pressed={c.id === active.id} onClick={() => aller({ ecran: "cartes", id: c.id })}>
             <span className="rond" aria-hidden="true" />
-            <b>{c.nom}</b>
-            <span className="d">{c.donnees.resume && <TexteRiche texte={c.donnees.resume} />}</span>
+            <b>{c.titre}</b>
+            <span className="d">{c.detail}</span>
           </button>
         ))}
       </div>
-      {active && (
-        <p>
-          Page de la carte : <LienCarnet entite={active} />
+      <h3>Qui regarde</h3>
+      <div className="qui" role="group" aria-label="Qui regarde (touche V)">
+        <button type="button" className="creer lieu" aria-pressed={vue === "joueurs"} onClick={() => vue !== "joueurs" && basculerVue()}>
+          <b>Joueurs</b>
+          <span>ce que les personnages savent</span>
+        </button>
+        <button type="button" className="creer mj" aria-pressed={vue === "mj"} onClick={() => vue !== "mj" && basculerVue()}>
+          <b>MJ</b>
+          <span>tout, à l'encre de garance</span>
+        </button>
+      </div>
+      <button type="button" className="creer lieu plein-l" onClick={() => montrer(active.id)}>
+        Montrer aux joueurs en plein écran <kbd>M</kbd>
+      </button>
+      {(page || donjon) && (
+        <p className="espace">
+          {donjon ? "Salle par salle : " : "Page de la carte : "}
+          <LienCarnet entite={(donjon ?? page)!} />
         </p>
       )}
-      {vue === "mj" && (
+      {active.caches.length > 0 && (
         <>
-          <h3>Caché aux joueurs sur cette carte</h3>
+          <h3 className="espace">Caché aux joueurs sur cette carte</h3>
           <ul className="cache-liste">
-            {cache.map(([a, b]) => (
-              <li key={a}>
+            {active.caches.map(([a, b], i) => (
+              <li key={i}>
                 <span className="m mj" aria-hidden="true" />
                 <span>
                   <b>{a}</b> : {b}

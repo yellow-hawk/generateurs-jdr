@@ -17,12 +17,8 @@ import { PASSES_PAR_ID, SECRETS, type Trace } from "./passes";
 import { PEUPLES_5E, accorder, ageHumain, nomPeuple } from "./peuples";
 import { ROLES } from "./roles";
 
-/** Une règle appliquée, telle que la page Nouvelle page l'explique. */
-export interface Regle {
-  titre: string;
-  texte: string;
-  mjSeul?: boolean;
-}
+export type { Regle } from "../regles";
+import type { Regle } from "../regles";
 
 export interface PnjEcrit extends Redaction {
   choix: ChoixPnj;

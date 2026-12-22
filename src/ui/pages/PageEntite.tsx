@@ -3,11 +3,14 @@ import type { Entite, TypeEntite } from "../../core/types";
 import { pageReservee } from "../../core/vue";
 import type { Element } from "../../core/pnj";
 import { de } from "../../gen/francais";
-import { useAtelier } from "../atelier";
+import { useAtelier, type AtelierGeneres } from "../atelier";
 import { Carnet, Fil } from "../composants/Carnet";
 import { TexteRiche } from "../composants/Liens";
 import { FicheStats5e } from "../composants/FicheStats5e";
+import { Creatures } from "../composants/FicheCreature";
 import { CaseVide, Renvoi } from "../composants/Renvoi";
+import { ecrireObjet, OBJET } from "../../gen/tresor/objets";
+import { PageDonjon } from "./PageDonjon";
 import { routeVersHash, useCarnet } from "../contexte";
 
 /** Titre des groupes de renvois, par type de la page visée. */
@@ -43,6 +46,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
   const parent = visibles.find((r) => r.autre.type === "lieu" && ["vit-a", "se-trouve-a"].includes(r.lien.nature))?.autre;
   const d = entite.donnees;
   const atelier = useAtelier();
+  const generes = atelier?.generes;
   const retirer = vue === "mj" && d.pnj && atelier ? (e: Element) => atelier.regenerer(entite.id, e) : undefined;
 
   // Pour un PNJ, le texte tient à côté du portrait.
@@ -52,8 +56,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
     </p>
   ));
 
-  const gauche = (
-    <>
+  const fil = (
       <Fil>
         <a href="#/sommaire">Sommaire</a>
         {parent && (
@@ -64,8 +67,13 @@ export function PageEntite({ entite }: { entite: Entite }) {
         )}
         <span className="sep">/</span>
         <span>{entite.nom}</span>
-        {pageReservee(entite) && <span className="etat mj">Page réservée au MJ</span>}
+        {pageReservee(entite) && <span className="etat mj">{d.donjon && !entite.mjSeul ? "Caché aux joueurs jusqu'à la première salle explorée" : "Page réservée au MJ"}</span>}
       </Fil>
+  );
+
+  const gauche = (
+    <>
+      {fil}
       <div className="entete-page">
         <div className="entete-txt">
           <h1 className={`lave ${entite.type}`}>{entite.nom}</h1>
@@ -86,12 +94,39 @@ export function PageEntite({ entite }: { entite: Entite }) {
       {d.vide && (
         <div className="page-vide">
           <p>
-            Page créée vide. Le générateur de ce type arrive plus tard (lieux, donjons, rencontres et trésors : lot D3).
+            Page vide : ce type de page s'écrit à la main pour l'instant.
           </p>
         </div>
       )}
       {entite.type !== "pnj" && paragraphes}
       {entite.type === "amelioration" && <DetailAmelioration e={entite} />}
+      {entite.type === "donjon" && vue === "mj" && generes && (
+        <p>
+          <button type="button" className="creer donjon" onClick={() => generes.equiper(entite.id)}>
+            Dessiner son plan
+          </button>{" "}
+          <span className="discret">Le texte de la page reste tel quel.</span>
+        </p>
+      )}
+      {d.rencontre && <DetailRencontre e={entite} atelier={generes} />}
+      {d.tresor && <DetailTresor e={entite} atelier={generes} />}
+      {d.lieu && generes && vue === "mj" && (
+        <div className="actions">
+          {AUTRES_LIEU.map(([element, libelle]) => (
+            <button key={element} type="button" className="autre" onClick={() => generes.autre(entite.id, element)}>
+              {libelle}
+            </button>
+          ))}
+        </div>
+      )}
+      {(entite.type === "lieu" || entite.type === "donjon") && vue === "mj" && generes && (
+        <p className="espace">
+          <button type="button" className="autre" aria-pressed={d.visite !== undefined} onClick={() => generes.visiter(entite.id)}>
+            {d.visite !== undefined ? `Étape ${d.visite} du groupe : retirer du trajet` : "Le groupe y est passé"}
+          </button>{" "}
+          <span className="discret">Le relevé d'exploration montre le trajet.</span>
+        </p>
+      )}
       {entite.type === "carte" && (
         <p>
           <button type="button" className="trait" onClick={() => aller({ ecran: "cartes", id: entite.id })}>
@@ -135,7 +170,7 @@ export function PageEntite({ entite }: { entite: Entite }) {
   );
 
   const groupes = ORDRE.map((t) => [t, visibles.filter((r) => r.autre.type === t)] as const).filter(([, l]) => l.length);
-  const droite = (
+  const listeRenvois = (
     <>
       <Fil>Renvois {de(entite)}</Fil>
       <div className="renvois">
@@ -163,13 +198,87 @@ export function PageEntite({ entite }: { entite: Entite }) {
     </>
   );
 
+  if (d.donjon || (d.plan && d.plan.salles.length > 0)) return <PageDonjon entite={entite} renvois={listeRenvois} fil={fil} />;
   return (
     <Carnet
       gauche={gauche}
-      droite={droite}
+      droite={listeRenvois}
       folios={[entite.folio, entite.folio + 1]}
       titres={[entite.nom, `Renvois ${de(entite)}`]}
     />
+  );
+}
+
+const AUTRES_LIEU: [string, string][] = [["nom", "Autre nom"], ["vue", "Autre description"], ["detail", "Autre détail"], ["probleme", "Autre problème"]];
+
+/** Une ligne de fait avec son bouton « Autre ». */
+function Ligne({ titre, texte, autre }: { titre: string; texte: string; autre?: () => void }) {
+  return (
+    <div>
+      <dt>{titre}</dt>
+      <dd>{/[.!?»]$/.test(texte) ? texte : `${texte}.`}</dd>
+      {autre && (
+        <button type="button" className="autre" onClick={autre} aria-label={`Autre : ${titre.toLowerCase()}`}>
+          Autre
+        </button>
+      )}
+    </div>
+  );
+}
+
+function DetailRencontre({ e, atelier }: { e: Entite; atelier?: AtelierGeneres }) {
+  const x = e.donnees.rencontre!;
+  const autre = (element: string) => (atelier ? () => atelier.autre(e.id, element) : undefined);
+  return (
+    <>
+      <dl className="faits avec-tirage">
+        <Ligne titre="Avant de les voir" texte={x.signe} autre={autre("signe")} />
+        <Ligne titre="Ce qu'ils veulent" texte={x.but} autre={autre("scene")} />
+        <Ligne titre="Leur attitude" texte={x.attitude} />
+        <Ligne titre="Sans combat" texte={x.issue} />
+        <Ligne titre="Le terrain" texte={x.usage} autre={autre("terrain")} />
+      </dl>
+      <div className="rubrique-tete">
+        <h3>Créatures</h3>
+        {atelier && (
+          <button type="button" className="autre" onClick={autre("creatures")}>
+            Autres créatures
+          </button>
+        )}
+      </div>
+      <Creatures key={x.groupes.map((g) => g.id).join()} groupes={x.groupes} ouvert={x.groupes.length === 1} />
+    </>
+  );
+}
+
+function DetailTresor({ e, atelier }: { e: Entite; atelier?: AtelierGeneres }) {
+  const x = e.donnees.tresor!;
+  const bouton = (element: string, libelle: string) =>
+    atelier && (
+      <button type="button" className="autre" onClick={() => atelier.autre(e.id, element)}>
+        {libelle}
+      </button>
+    );
+  return (
+    <>
+      <div className="rubrique-tete">
+        <h3>Ce qu'on y trouve</h3>
+        {bouton("contenu", "Autre contenu")}
+        {bouton("magie", "Autre magie")}
+        {bouton("provenance", "Autre provenance")}
+      </div>
+      <ul className="simple butin">
+        {x.lignes.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+        {x.magie.map((id) => (
+          <li key={id}>
+            <b>{OBJET[id]!.nom}</b>
+            {ecrireObjet(OBJET[id]!).slice(OBJET[id]!.nom.length)}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

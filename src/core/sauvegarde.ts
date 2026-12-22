@@ -1,5 +1,9 @@
 // Lecture d'une sauvegarde : tout le fichier est vérifié avant la moindre écriture.
 import { ATTITUDES, CARACS, ELEMENTS, PEUPLES, RANGS, STATUTS } from "./pnj";
+import { CREATURE } from "../gen/rencontre/bestiaire";
+import { PEUPLEMENT } from "../gen/rencontre/peuplements";
+import { OBJET } from "../gen/tresor/objets";
+import { DIFFICULTES, TAILLES_DONJON, TYPES_DONJON } from "./donjon";
 import { TYPES_ENTITE, type SauvegardeMonde } from "./types";
 
 type Objet = Record<string, unknown>;
@@ -127,6 +131,7 @@ function verifierStats(v: unknown, ou: string): void {
     for (const c of CARACS) nombre(valeurs[c], `${ou}.${t}.${c}`);
   }
   for (const c of ["equipement", "immunites", "sens", "langues"]) liste(b[c], `${ou}.${c}`).forEach((t, i) => texte(t, `${ou}.${c}[${i}]`));
+  for (const c of ["vitesses", "resistances", "vulnerabilites"]) if (b[c] !== undefined) liste(b[c], `${ou}.${c}`).forEach((t, i) => texte(t, `${ou}.${c}[${i}]`));
   for (const c of ["competences"])
     liste(b[c], `${ou}.${c}`).forEach((x, i) => {
       const o = objet(x, `${ou}.${c}[${i}]`);
@@ -135,6 +140,115 @@ function verifierStats(v: unknown, ou: string): void {
     });
   for (const c of ["traits", "actions", "actionsBonus", "reactions"])
     liste(b[c], `${ou}.${c}`).forEach((x, i) => textes(objet(x, `${ou}.${c}[${i}]`), `${ou}.${c}[${i}]`, ["nom", "texte"]));
+}
+
+const LISTE_TEXTES = (v: unknown, ou: string) => liste(v, ou).forEach((t, i) => texte(t, `${ou}[${i}]`));
+function chaque(v: unknown, ou: string, verifier: (o: Objet, ou: string) => void): void {
+  liste(v, ou).forEach((x, i) => verifier(objet(x, `${ou}[${i}]`), `${ou}[${i}]`));
+}
+const verifierTirages = (v: unknown, ou: string) => Object.entries(objet(v, ou)).forEach(([c, n]) => entier(n, `${ou}.${c}`));
+const verifierCase = (v: unknown, ou: string) => {
+  const c = liste(v, ou);
+  if (c.length !== 2) refuser(ou, "deux nombres attendus");
+  c.forEach((n) => entier(n, ou));
+};
+/** Un identifiant que les tables de cette version connaissent. */
+const connu = (v: unknown, ou: string, table: Record<string, unknown>) => void (Object.hasOwn(table, texte(v, ou)) || refuser(ou, `inconnu dans cette version (${String(v)})`));
+const objetsConnus = (v: unknown, ou: string) => (LISTE_TEXTES(v, ou), (v as string[]).forEach((id, i) => connu(id, `${ou}[${i}]`, OBJET)));
+function verifierGroupes(v: unknown, ou: string): void {
+  if (!liste(v, ou).length) refuser(ou, "groupe vide");
+  chaque(v, ou, (g, o) => (connu(g.id, `${o}.id`, CREATURE), entier(g.n, `${o}.n`, 1)));
+}
+
+/** Donjon : tout ce que le plan et la page lisent, et des salles qui existent. */
+function verifierDonjon(v: unknown, ou: string): void {
+  const d = objet(v, ou);
+  if (d.version !== 1) refuser(`${ou}.version`, "version inconnue");
+  parmi(d.type, `${ou}.type`, TYPES_DONJON);
+  parmi(d.taille, `${ou}.taille`, TAILLES_DONJON);
+  for (const c of ["niveau", "personnages", "largeur", "hauteur"]) entier(d[c], `${ou}.${c}`, 1);
+  texte(d.batisseur, `${ou}.batisseur`);
+  chaque(d.eres, `${ou}.eres`, (e, o) => textes(e, o, ["titre", "texte"]));
+  const ids = new Set<unknown>();
+  if (!liste(d.salles, `${ou}.salles`).length) refuser(`${ou}.salles`, "aucune salle");
+  chaque(d.salles, `${ou}.salles`, (s, o) => {
+    textes(s, o, ["id", "nom", "fonction", "lecture", "raison"]);
+    ids.add(s.id);
+    entier(s.numero, `${o}.numero`, 1);
+    entier(s.profondeur, `${o}.profondeur`);
+    if (entier(s.danger, `${o}.danger`, 1) > 5) refuser(`${o}.danger`, "de 1 à 5");
+    const r = objet(s.rect, `${o}.rect`);
+    for (const c of ["x", "y"]) entier(r[c], `${o}.rect.${c}`);
+    for (const c of ["w", "h"]) entier(r[c], `${o}.rect.${c}`, 1);
+    if (s.masque !== undefined && (liste(s.masque, `${o}.masque`).length !== r.h || (s.masque as unknown[]).some((l) => typeof l !== "string" || l.length !== r.w))) refuser(`${o}.masque`, "taille différente de la salle");
+    for (const c of ["decor", "traces", "notes"]) LISTE_TEXTES(s[c], `${o}.${c}`);
+    facultatifs(s, o, "boolean", ["eau", "secrete"]);
+    if (s.combat !== undefined) {
+      const c = objet(s.combat, `${o}.combat`);
+      verifierGroupes(c.groupes, `${o}.combat.groupes`);
+      for (const k of ["px", "budget"]) entier(c[k], `${o}.combat.${k}`);
+      parmi(c.difficulte, `${o}.combat.difficulte`, DIFFICULTES);
+      textes(c, `${o}.combat`, ["activite", "issue"]);
+    }
+    if (s.piege !== undefined) textes(objet(s.piege, `${o}.piege`), `${o}.piege`, ["nom", "declencheur", "indice", "desamorcer", "effet", "pourquoi"]);
+    if (s.butin !== undefined) {
+      const b = objet(s.butin, `${o}.butin`);
+      texte(b.provenance, `${o}.butin.provenance`);
+      LISTE_TEXTES(b.lignes, `${o}.butin.lignes`);
+      objetsConnus(b.magie, `${o}.butin.magie`);
+    }
+  });
+  const salle = (x: unknown, o: string) => void (ids.has(x) || refuser(o, `salle introuvable (${String(x)})`));
+  chaque(d.passages, `${ou}.passages`, (p, o) => {
+    texte(p.id, `${o}.id`);
+    salle(p.de, `${o}.de`);
+    salle(p.vers, `${o}.vers`);
+    entier(p.largeur, `${o}.largeur`, 1);
+    if (!liste(p.cases, `${o}.cases`).length) refuser(`${o}.cases`, "couloir vide");
+    (p.cases as unknown[]).forEach((c, i) => verifierCase(c, `${o}.cases[${i}]`));
+    if (p.porte !== undefined) {
+      const q = objet(p.porte, `${o}.porte`);
+      verifierCase(q.case, `${o}.porte.case`);
+      parmi(q.sens, `${o}.porte.sens`, ["h", "v"]);
+      if (q.verrou !== undefined) salle(objet(q.verrou, `${o}.porte.verrou`).cle, `${o}.porte.verrou.cle`);
+    }
+    if (p.secret !== undefined) {
+      const s = objet(p.secret, `${o}.secret`);
+      entier(s.dd, `${o}.secret.dd`);
+      salle(s.salleIndice, `${o}.secret.salleIndice`);
+      facultatifs(s, `${o}.secret`, "boolean", ["trouve"]);
+    }
+  });
+  if (!liste(d.acces, `${ou}.acces`).length) refuser(`${ou}.acces`, "aucune entrée");
+  chaque(d.acces, `${ou}.acces`, (a, o) => {
+    textes(a, o, ["id", "nom"]);
+    salle(a.salle, `${o}.salle`);
+    verifierCase(a.case, `${o}.case`);
+    parmi(a.cote, `${o}.cote`, ["n", "s", "e", "o"]);
+    if (a.secret !== undefined) entier(objet(a.secret, `${o}.secret`).dd, `${o}.secret.dd`);
+  });
+  if (!liste(d.occupants, `${ou}.occupants`).length) refuser(`${ou}.occupants`, "aucun occupant");
+  chaque(d.occupants, `${ou}.occupants`, (x, o) => {
+    textes(x, o, ["peuplement", "nom", "pourquoi", "ecologie"]);
+    connu(x.peuplement, `${o}.peuplement`, PEUPLEMENT);
+    parmi(x.role, `${o}.role`, ["principal", "voisin", "gardien"]);
+    liste(x.salles, `${o}.salles`).forEach((s, i) => salle(s, `${o}.salles[${i}]`));
+  });
+  if (!(d.occupants as Objet[]).some((x) => x.role === "principal")) refuser(`${ou}.occupants`, "aucun occupant principal");
+  liste(d.explorees, `${ou}.explorees`).forEach((s, i) => salle(s, `${ou}.explorees[${i}]`));
+  facultatifs(objet(d.attaches, `${ou}.attaches`), `${ou}.attaches`, "string", ["lieu", "faction", "commanditaire", "motif"]);
+  facultatifs(objet(d.contraintes, `${ou}.contraintes`), `${ou}.contraintes`, "string", ["peuplement"]);
+  verifierTirages(d.tirages, `${ou}.tirages`);
+}
+
+function verifierGenere(v: unknown, ou: string, champs: string[], nombres: string[]): Objet {
+  const x = objet(v, ou);
+  if (x.version !== 1) refuser(`${ou}.version`, "version inconnue");
+  textes(x, ou, champs);
+  for (const c of nombres) entier(x[c], `${ou}.${c}`);
+  objet(x.contraintes, `${ou}.contraintes`);
+  verifierTirages(x.tirages, `${ou}.tirages`);
+  return x;
 }
 
 function verifierDonnees(v: unknown, ou: string): void {
@@ -159,6 +273,21 @@ function verifierDonnees(v: unknown, ou: string): void {
     });
   if (d.apparence !== undefined) verifierApparence(d.apparence, `${ou}.apparence`);
   if (d.stats !== undefined) verifierStats(d.stats, `${ou}.stats`);
+  if (d.visite !== undefined) entier(d.visite, `${ou}.visite`, 1);
+  if (d.donjon !== undefined) verifierDonjon(d.donjon, `${ou}.donjon`);
+  if (d.rencontre !== undefined) {
+    const x = verifierGenere(d.rencontre, `${ou}.rencontre`, ["terrain", "peuplement", "but", "attitude", "issue", "usage", "signe"], ["niveau", "personnages", "px", "budget"]);
+    connu(x.peuplement, `${ou}.rencontre.peuplement`, PEUPLEMENT);
+    parmi(x.difficulte, `${ou}.rencontre.difficulte`, DIFFICULTES);
+    verifierGroupes(x.groupes, `${ou}.rencontre.groupes`);
+    objet(x.attaches, `${ou}.rencontre.attaches`);
+  }
+  if (d.tresor !== undefined) {
+    const x = verifierGenere(d.tresor, `${ou}.tresor`, ["ampleur", "style", "histoire"], ["niveau", "personnages", "po"]);
+    LISTE_TEXTES(x.lignes, `${ou}.tresor.lignes`);
+    objetsConnus(x.magie, `${ou}.tresor.magie`);
+  }
+  if (d.lieu !== undefined) verifierGenere(d.lieu, `${ou}.lieu`, ["genre", "nom", "vue", "detail", "probleme"], []);
 }
 
 /** Vérifie qu'un objet lu dans un fichier est une sauvegarde complète et cohérente. */
@@ -210,6 +339,14 @@ export function lireSauvegarde(brut: unknown): SauvegardeMonde {
   (s.entites as Objet[]).forEach((e, i) => {
     const pnj = (e.donnees as Objet).pnj;
     if (pnj !== undefined) verifierPnj(pnj, `entites[${i}].donnees.pnj`, reference);
+    const viser = (cle: string, v: unknown, champs: string[]) => {
+      if (v !== undefined) for (const c of champs) if ((v as Objet)[c] !== undefined) reference((v as Objet)[c], `entites[${i}].donnees.${cle}.${c}`);
+    };
+    const d = e.donnees as Record<string, Objet | undefined>;
+    viser("donjon.attaches", d.donjon?.attaches, ["lieu", "faction", "commanditaire"]);
+    viser("rencontre.attaches", d.rencontre?.attaches, ["lieu", "faction", "donjon"]);
+    viser("tresor", d.tresor, ["cible", "origine", "lieu"]);
+    viser("lieu", d.lieu, ["parent"]);
   });
   parcourir("liens", (o, ou) => {
     reference(o.de, `${ou}.de`);

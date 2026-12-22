@@ -2,6 +2,7 @@
 import { createContext, useContext } from "react";
 import type { CaseVide, Entite, Lien, Monde } from "../core/types";
 import { filtrerPourVue, type ContenuMonde, type Vue } from "../core/vue";
+import { cartesDe, type CarteDispo } from "./cartes/catalogue";
 
 /** Écrans du carnet ; les 5 premiers correspondent aux marque-pages 1 à 5. */
 export type Route =
@@ -23,14 +24,20 @@ export interface EtatCarnet {
   basculerVue: () => void;
   /** Crée la page attendue par une case vide, puis l'ouvre. */
   creerIci: (c: CaseVide) => void;
+  /** Cartes ouvrables dans cette vue. Calculées à la demande. */
+  cartes: () => CarteDispo[];
+  /** Plein écran joueurs : cette carte, ou celle de la page affichée. */
+  montrer: (carte?: string) => void;
   /** Affiche un autre monde de la base (après un import). */
   ouvrirMonde: (id: string) => void;
 }
 
 /** Données du carnet telles que la vue a le droit de les voir. */
-export function donneesPourVue(c: ContenuMonde, vue: Vue): Pick<EtatCarnet, "monde" | "entites" | "liens" | "cases" | "vue"> {
+export function donneesPourVue(c: ContenuMonde, vue: Vue): Pick<EtatCarnet, "monde" | "entites" | "liens" | "cases" | "vue" | "cartes" | "montrer"> {
   const f = filtrerPourVue(c, vue);
-  return { monde: f.monde, entites: new Map(f.entites.map((e) => [e.id, e])), liens: f.liens, cases: f.cases, vue };
+  let liste: CarteDispo[] | undefined;
+  // `montrer` ne fait rien hors de l'application (rendu d'une page seule dans les tests).
+  return { monde: f.monde, entites: new Map(f.entites.map((e) => [e.id, e])), liens: f.liens, cases: f.cases, vue, cartes: () => (liste ??= cartesDe(c, vue)), montrer: () => {} };
 }
 
 export const CarnetContexte = createContext<EtatCarnet | null>(null);

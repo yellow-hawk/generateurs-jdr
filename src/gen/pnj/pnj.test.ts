@@ -16,8 +16,9 @@ import { PASSES, PASSE_DU_SECRET, SECRETS } from "./passes";
 /** Relevé à la main dans le monde d'exemple. */
 const GENRES: Record<string, string> = {
   "gue-sombre": "bourg", "auberge-bac": "auberge", "la-gaffe": "taverne", "les-ecorces": "hameau", "bois-vieille-coupe": "foret", "charbonniere-combe": "mine",
+  "brulis-le-haut": "bourg", "moulin-perdu": "hameau",
 };
-const SANS_EAU = ["bois-vieille-coupe", "charbonniere-combe"];
+const SANS_EAU = ["bois-vieille-coupe", "charbonniere-combe", "brulis-le-haut", "moulin-perdu"];
 /** Adulte, puis âge qu'on ne dépasse pas (choix du projet : le SRD 2024 ne dit rien des âges). */
 const AGES: Record<string, [number, number]> = { humain: [16, 99], nain: [50, 350], elfe: [100, 750], halfelin: [20, 150], gnome: [40, 500], orc: [16, 80] };
 const PX: Record<string, number> = { "0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800, "6": 2300 };

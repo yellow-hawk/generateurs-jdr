@@ -19,25 +19,30 @@ export type CodeRefus =
   | "age-impossible-peuple"
   | "age-impossible-metier"
   | "contraintes-incompatibles"
+  | "occupants-impossibles-ici"
+  | "occupants-hors-niveau"
+  | "creature-inconnue"
+  | "rarete-hors-niveau"
+  | "genre-impossible-ici"
   | "element-verrouille"
   | "element-epuise";
 
-/** Une correction prête à l'emploi : à fusionner avec les contraintes de départ. */
-export interface Alternative {
+/** Une correction prête à l'emploi : à fusionner avec les contraintes de départ. `C` : les réglages du générateur. */
+export interface Alternative<C = Contraintes> {
   libelle: string;
-  contraintes: Contraintes;
+  contraintes: C;
   /** Lieu à prendre à la place de celui demandé. */
   lieu?: string;
 }
 
-export class ContrainteImpossible extends Error {
+export class ContrainteImpossible<C = Contraintes> extends Error {
   override readonly name = "ContrainteImpossible";
   constructor(
     readonly code: CodeRefus,
     /** Contrainte en cause. */
-    readonly contrainte: keyof Contraintes | "lieu" | "element",
+    readonly contrainte: string,
     message: string,
-    readonly alternatives: Alternative[] = [],
+    readonly alternatives: Alternative<C>[] = [],
   ) {
     super(message);
   }

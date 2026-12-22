@@ -2,7 +2,7 @@
 import { sousGraine } from "./alea";
 import { type BaseCarnet, type Geste, nouvelId } from "./stockage";
 import type { CaseVide, DonneesEntite, Entite, Lien, Monde, TypeEntite } from "./types";
-import { pageReservee, type ContenuMonde } from "./vue";
+import { reserveTransmise, type ContenuMonde } from "./vue";
 
 /** Nombre de pages récentes gardées pour le sommaire. */
 const MAX_RECENTS = 6;
@@ -20,6 +20,8 @@ export interface Redaction {
   /** `de` ou `vers` vaut SOI pour la page elle-même. */
   liens: Omit<Lien, "mondeId">[];
   cases: Omit<CaseVide, "mondeId">[];
+  /** Page entière réservée au MJ (rencontre à venir, trésor à trouver). */
+  mjSeul?: boolean;
 }
 
 /** Écrit une page à partir du carnet et d'une graine. Doit être pur : appelé dans la transaction. */
@@ -93,7 +95,7 @@ export async function creerPageVide(
     const parent = attache && contenu.entites.find((e) => e.id === attache.a);
     const graine = graineLibre(contenu, type, attache?.a, options.variante);
     const redaction = options.rediger?.({ contenu, graine });
-    return ajouterPage(db, contenu.monde, type, nom, graine, !!parent && pageReservee(parent), { attache, redaction });
+    return ajouterPage(db, contenu.monde, type, nom, graine, !!parent && reserveTransmise(parent), { attache, redaction });
   });
 }
 
@@ -111,7 +113,7 @@ export async function remplirCase(db: BaseCarnet, caseId: string, rediger?: Reda
     const graine = graineCase(parent, c);
     const redaction = rediger?.({ contenu, graine, cas: c });
     await db.cases.delete(c.id);
-    return ajouterPage(db, contenu.monde, c.type, c.libelle, graine, pageReservee(parent) || c.mjSeul === true, {
+    return ajouterPage(db, contenu.monde, c.type, c.libelle, graine, reserveTransmise(parent) || c.mjSeul === true, {
       attache: { a: c.surEntite, nature: c.natureLien, libelle: c.raison },
       redaction,
       caseRemplie: c,
@@ -130,6 +132,7 @@ async function ajouterPage(
   { attache, redaction, caseRemplie }: { attache?: Attache; redaction?: Redaction; caseRemplie?: CaseVide },
 ): Promise<Entite> {
   const mondeId = m.id;
+  mjSeul ||= redaction?.mjSeul === true;
   const reserve = mjSeul ? { mjSeul: true } : {};
   const entite: Entite = {
     id: nouvelId(type),
@@ -190,7 +193,10 @@ export async function reecrirePage(db: BaseCarnet, entiteId: string, sources: st
     };
     const neufs = {
       liens: r.liens.filter(change).map((l) => ({ ...l, de: soi(l.de), vers: soi(l.vers), mondeId: lue.mondeId, ...reserve })),
-      cases: r.cases.filter(change).map((c) => ({ ...c, surEntite: soi(c.surEntite), mondeId: lue.mondeId })),
+      // Une case déjà remplie ne se rouvre pas.
+      cases: r.cases
+        .filter((c) => change(c) && !contenu.entites.some((e) => e.graine === graineCase(lue, c)))
+        .map((c) => ({ ...c, surEntite: soi(c.surEntite), mondeId: lue.mondeId })),
     };
     const entite: Entite = { ...lue, nom: r.nom, donnees: r.donnees };
     const citent = r.nom === lue.nom ? [] : contenu.entites.filter((e) => e.id !== lue.id && JSON.stringify(e.donnees).includes(`[[${lue.id}|`));

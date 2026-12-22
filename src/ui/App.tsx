@@ -1,15 +1,17 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chargerExempleSiVide } from "../core/exemple";
-import { annulerDernier, creerPageVide, ouvrirPage, remplirCase } from "../core/monde";
+import { annulerDernier, creerPageVide, ouvrirPage } from "../core/monde";
 import { base } from "../core/stockage";
 import type { CaseVide, Entite, TypeEntite } from "../core/types";
 import type { ContenuMonde, Vue } from "../core/vue";
-import { creerPnj, regenererElement, remplirCasePnj, type OptionsPnj } from "../gen/pnj/actions";
+import { autre, creerPage, equiper, explorer, remplir, trouver, visiter, type Demande, type TypeGenere } from "../gen/actions";
+import { creerPnj, regenererElement, type OptionsPnj } from "../gen/pnj/actions";
 import { ContrainteImpossible } from "../gen/pnj/erreurs";
-import { AtelierContexte, metiersPossibles, preparerApercu, type Atelier } from "./atelier";
+import { AtelierContexte, metiersPossibles, preparerApercu, preparerPage, type Atelier } from "./atelier";
 import { BarrePhrase } from "./composants/BarrePhrase";
 import { MarquePages } from "./composants/MarquePages";
+import { PleinEcran } from "./composants/PleinEcran";
 import { CarnetContexte, donneesPourVue, hashVersRoute, routeVersHash, type EtatCarnet, type Route } from "./contexte";
 import { PageAmeliorations } from "./pages/PageAmeliorations";
 import { PageCartes } from "./pages/PageCartes";
@@ -22,8 +24,8 @@ const CLE_VUE = "generateurs-jdr/vue";
 const CLE_MONDE = "generateurs-jdr/monde";
 /** Temps mort après une création : la seconde frappe d'un double P ne crée pas une autre page. */
 const REPOS_MS = 600;
-/** Pages où P crée un habitant même sans case vide. */
-const ACCUEILLE: readonly TypeEntite[] = ["lieu", "donjon", "faction"];
+/** Pages où P, L et R créent quelque chose même sans case vide. */
+const ACCUEILLE: Partial<Record<TypeEntite, readonly TypeEntite[]>> = { pnj: ["lieu", "donjon", "faction"], lieu: ["lieu"], rencontre: ["lieu", "donjon", "faction"] };
 /** Touches qui remplissent la première case vide du type sur la page affichée. */
 const TOUCHES_CASE: Record<string, TypeEntite> = { p: "pnj", l: "lieu", r: "rencontre" };
 
@@ -34,6 +36,8 @@ export function App() {
   const [phrase, setPhrase] = useState<string>();
   /** Message bref (annulation, tirage refusé). */
   const [avis, setAvis] = useState<string>();
+  /** Carte montrée aux joueurs en plein écran. */
+  const [montree, setMontree] = useState<string>();
 
   useEffect(() => {
     void chargerExempleSiVide(base).then(async (premier) => {
@@ -121,16 +125,25 @@ export function App() {
   }, []);
   const ouvrir = useCallback((e: Entite | undefined) => e && aller({ ecran: "page", id: e.id }), [aller]);
   const creerIci = useCallback(
-    (c: CaseVide) => ecrire(() => (c.type === "pnj" ? remplirCasePnj(base, c.id) : remplirCase(base, c.id)).then(ouvrir)),
+    (c: CaseVide) => ecrire(() => remplir(base, c).then(ouvrir)),
     [ecrire, ouvrir],
   );
   const creerPnjLibre = useCallback((o: OptionsPnj) => mondeId && ecrire(() => creerPnj(base, mondeId, o).then(ouvrir)), [ecrire, mondeId, ouvrir]);
+  /** Rencontres, trésors et donjons sont réservés au MJ : on ne les crée pas devant les joueurs sans le dire. */
+  const creerGenere = useCallback(
+    (d: Demande) => {
+      if (!mondeId) return;
+      if (vue === "joueurs" && d.type !== "lieu") return setAvis("Cette page est réservée au MJ : passer en version MJ (V) pour la créer.");
+      ecrire(() => creerPage(base, mondeId, d).then(ouvrir));
+    },
+    [ecrire, mondeId, ouvrir, vue],
+  );
   const annuler = useCallback(() => {
     if (!mondeId) return;
     ecrire(async () => {
       const g = await annulerDernier(base, mondeId);
       // Le message ne nomme pas la page : elle peut être réservée au MJ.
-      setAvis(!g ? "Rien à annuler." : g.retirer.entites.length ? "Dernière création annulée." : "Dernier tirage annulé.");
+      setAvis(!g ? "Rien à annuler." : g.retirer.entites.length ? "Dernière création annulée." : "Dernier geste annulé.");
       const partie = g && hashVersRoute(location.hash);
       if (partie?.ecran === "page" && g?.retirer.entites.includes(partie.id)) aller(g.retour ? { ecran: "page", id: g.retour } : { ecran: "sommaire" });
     }, 0);
@@ -153,15 +166,44 @@ export function App() {
                 creerPageVide(base, contenu.monde.id, type, nom, page && { a: page.id, nature: "attache", libelle: "page ajoutée", libelleInverse: `ajoutée depuis ${page.nom}` }).then(ouvrir),
               ),
             regenerer: (id, element) => ecrire(() => regenererElement(base, id, element), 0),
+            generes: {
+            apercuPage: (type, d) => preparerPage(contenu, vue, { type, ...d } as Demande),
+            creerGenere: (type: TypeGenere, d) => creerGenere({ type, ...d } as Demande),
+            autre: (id, element) => ecrire(() => autre(base, id, element), 0),
+            equiper: (id) => ecrire(() => equiper(base, id), 0),
+            explorer: (id, salle) => ecrire(() => explorer(base, id, salle), 0),
+            trouver: (id, passage) => ecrire(() => trouver(base, id, passage), 0),
+            visiter: (id) => ecrire(() => visiter(base, id), 0),
+            },
           }
         : null,
-    [contenu, creerPnjLibre, ecrire, ouvrir, vue],
+    [contenu, creerGenere, creerPnjLibre, ecrire, ouvrir, vue],
   );
+
+  // Plein écran : toujours la version joueurs, quelle que soit la vue du MJ.
+  const cartesJoueurs = useMemo(() => (contenu && montree ? donneesPourVue(contenu, "joueurs").cartes() : []), [contenu, montree]);
+  const carteMontree = montree ? cartesJoueurs.find((c) => c.id === montree) : undefined;
+  const montrer = useCallback(
+    (id?: string) => {
+      if (!donnees || !contenu) return;
+      const cible = id ?? (route.ecran === "page" ? donnees.cartes().find((c) => c.donjon === route.id || c.page === route.id)?.id : route.ecran === "cartes" ? (donnees.cartes().find((c) => c.id === route.id) ?? donnees.cartes()[0])?.id : undefined);
+      if (!cible) return;
+      if (donneesPourVue(contenu, "joueurs").cartes().find((c) => c.id === cible)?.dessiner) setMontree(cible);
+      else setAvis("Rien à montrer : marquer d'abord une salle explorée.");
+    },
+    [contenu, donnees, route],
+  );
+  const fermerCarte = useCallback(() => setMontree(undefined), []);
 
   // Raccourcis clavier : 1 à 5, /, V, Échap, et P / L / R pour la première case vide.
   useEffect(() => {
     const ecrans: Route[] = [{ ecran: "sommaire" }, { ecran: "cartes" }, { ecran: "sommaire" }, { ecran: "nouvelle" }, { ecran: "ameliorations" }];
     const surTouche = (e: KeyboardEvent) => {
+      if (montree) {
+        // Devant les joueurs, seules les deux touches de sortie répondent.
+        if (e.key === "Escape" || (e.key.toLowerCase() === "m" && !e.repeat)) fermerCarte();
+        return;
+      }
       if (e.key === "Escape") {
         setPhrase(undefined);
         (document.activeElement as HTMLElement | null)?.blur();
@@ -195,24 +237,40 @@ export function App() {
         basculerVue();
         return;
       }
+      if (k === "m") {
+        montrer();
+        return;
+      }
       const type = TOUCHES_CASE[k];
       if (type && donnees) {
         const { monde, cases } = donnees;
         const surPage = route.ecran === "page" ? route.id : route.ecran === "sommaire" ? monde.lieuDuGroupe : undefined;
         const c = cases.find((x) => x.surEntite === surPage && x.type === type);
         if (c) creerIci(c);
-        else if (type === "pnj" && surPage && ACCUEILLE.includes(donnees.entites.get(surPage)?.type ?? "pnj")) creerPnjLibre({ page: surPage });
+        else if (surPage && ACCUEILLE[type]!.includes(donnees.entites.get(surPage)?.type ?? "pnj")) {
+          if (type === "pnj") creerPnjLibre({ page: surPage });
+          else creerGenere({ type: type as TypeGenere, page: surPage });
+        }
       }
     };
     document.addEventListener("keydown", surTouche);
     return () => document.removeEventListener("keydown", surTouche);
-  }, [aller, annuler, basculerVue, creerIci, creerPnjLibre, donnees, route, vue]);
+  }, [aller, annuler, basculerVue, creerGenere, creerIci, creerPnjLibre, donnees, fermerCarte, montree, montrer, route, vue]);
 
   if (!donnees || routeInterdite) {
     return <div className="chargement">Ouverture du carnet…</div>;
   }
 
-  const etat: EtatCarnet = { ...donnees, route, aller, basculerVue, creerIci, ouvrirMonde };
+  // La carte seule : le carnet du MJ n'est plus dans la page pendant ce temps.
+  if (carteMontree?.dessiner)
+    return (
+      <>
+        <Filtres />
+        <PleinEcran dessin={carteMontree.dessiner()} titre={carteMontree.titre} fermer={fermerCarte} />
+      </>
+    );
+
+  const etat: EtatCarnet = { ...donnees, route, aller, basculerVue, creerIci, ouvrirMonde, montrer };
   const entite = route.ecran === "page" ? donnees.entites.get(route.id) : undefined;
 
   return (

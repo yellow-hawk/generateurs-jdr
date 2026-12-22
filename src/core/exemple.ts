@@ -1,5 +1,6 @@
 // Monde d'exemple chargé au premier lancement : la Marche des Brûlis (reprise de la maquette v3).
 // Il sert à voir le carnet rempli ; on peut le remplacer en important une sauvegarde.
+import { ecrireDonjon } from "../gen/donjon/rediger";
 import { construireBloc } from "../gen/stats/bloc";
 import { sousGraine } from "./alea";
 import type { BaseCarnet } from "./stockage";
@@ -105,7 +106,7 @@ export function construireExemple(): SauvegardeMonde {
   // --- Donjon, objets
   page("charbonniere-combe", "donjon", "Charbonnière de la Combe", {
     resume: ["Mine de charbon de bois, ", mj("officiellement "), "fermée."],
-    texte: [mj("Cinq salles, de l'entrée gardée au puits effondré du fond. Le plan arrive au lot D3.")],
+    texte: [mj("De l'entrée gardée au puits effondré du fond. Les kobolds y sont depuis l'hiver.")],
   });
   page("hache-vieille-coupe", "objet", "Hache de Vieille-Coupe", {
     resume: "Hache d'armes +1, peu commune.",
@@ -114,28 +115,18 @@ export function construireExemple(): SauvegardeMonde {
     resume: ["Rumeur", mj(" créée par l'alternative de la séance 7"), "."],
   }, 7);
 
-  // --- Cartes (le dessin arrive au lot D3 ; ici, seulement ce qu'elles cachent)
+  // --- Cartes : dessinées à partir du carnet ; ici, seulement ce que le MJ y a noté en plus
   page("carte-releve", "carte", "Relevé d'exploration", {
     resume: "Dessiné à la plume dans le carnet, au fil de la marche. Zones jamais vues laissées au crayon.",
     cache: [
       ["Fosse piégée sur le chemin", "Sagesse (Perception) DD 13"],
-      ["Ce qu'il y a sous les cendres", "camp des Écorceurs"],
-      ["Galerie secrète", "vers la cave d'Odile"],
     ],
   });
   page("carte-compagnie", "carte", "Carte de la Compagnie du Charbon", {
     resume: ["Gravée, coloriée à la main, vendue 5 pa.", mj(" Elle ment là où ça arrange la Compagnie.")],
-    cache: [
-      ["Route « sûre »", "coupe deux ravins"],
-      ["Charbonnière « fermée »", "occupée"],
-    ],
   });
   page("carte-plan", "carte", "Plan de la Charbonnière", {
-    resume: ["Relevé au pas, salles numérotées de l'entrée vers le fond.", mj(" Plus de couches de lavis, plus de danger.")],
-    cache: [
-      ["Porte secrète", "Investigation DD 15"],
-      ["Occupants", "4 kobolds, chef ailé, 2 drakes"],
-    ],
+    resume: ["Relevé au pas, salle après salle.", mj(" Numérotées de l'entrée vers le fond. Plus de couches de lavis, plus de danger.")],
   });
 
   // --- Améliorations (ce qui a bloqué en séance)
@@ -149,6 +140,25 @@ export function construireExemple(): SauvegardeMonde {
     { date: "14/12/2026", heure: "22 h 10", bloque: "l'herboriste n'a pas de règles d'artisanat", utilise: "potion de résistance achetée, 300 po", statut: "a-traiter" }, 6);
   amel("amel-carte", "la carte que vend la guilde est fausse",
     { date: "07/12/2026", bloque: "les cartes ne pouvaient pas mentir", ajoute: "erreurs volontaires sur les cartes de faction, visibles en version MJ", statut: "fait" }, 5);
+
+  // --- Le reste de la Marche
+  page("brulis-le-haut", "lieu", "Brûlis-le-Haut", {
+    resume: "Bourg de charbonniers sur le plateau, siège de la [[compagnie-charbon|Compagnie du Charbon]].",
+    texte: ["Des maisons noires, des volets blancs refaits chaque printemps. Le comptoir ouvre à l'aube et ferme quand la cloche le veut bien."],
+    faits: [{ libelle: "Autorité", valeur: "le comptoir de la Compagnie" }],
+  }, 2);
+  page("moulin-perdu", "lieu", "Moulin-Perdu", {
+    resume: "Hameau sans moulin, à une demi-journée de [[brulis-le-haut|Brûlis-le-Haut]].",
+    texte: ["On y vend du miel de bruyère. Le moulin a brûlé il y a quarante ans, le nom est resté."],
+  }, 3);
+  page("tumulus-six", "donjon", "Tumulus des Six", {
+    resume: "Tertre rond sur la lande, avec six pierres couchées autour.",
+    texte: [mj("Six morts y montent la garde. Personne n'y est entré depuis la guerre.")],
+  }, 4);
+  page("camp-ecorceurs", "lieu", "Camp des Écorceurs", {
+    resume: "Camp de bûcherons sans contrat, sous les cendres du dernier brûlis.",
+    texte: ["Ils écorcent les chênes la nuit et vendent le tan aux Écorces. La Compagnie paie pour savoir où ils dorment."],
+  }, 5, { mjSeul: true });
 
   // --- Renvois
   lien("odile-varenne", "gue-sombre", "vit-a", "tient l'Auberge du Bac", "tient l'Auberge du Bac");
@@ -176,6 +186,12 @@ export function construireExemple(): SauvegardeMonde {
   lien("amel-montures", "nissa-galet", "alternative", "alternative utilisée à la table", "alternative de la séance 7");
   lien("amel-montures", "hippogriffe", "alternative", "rumeur créée par l'alternative", "créée par une alternative");
 
+  lien("brulis-le-haut", "compagnie-charbon", "siege", "la Compagnie y tient son comptoir", "son siège");
+  lien("brulis-le-haut", "gue-sombre", "voisin", "à une journée de marche", "à une journée de marche, sur le plateau");
+  lien("moulin-perdu", "brulis-le-haut", "voisin", "à une demi-journée", "à une demi-journée");
+  lien("camp-ecorceurs", "compagnie-charbon", "ennemi", "se cachent de ses gardes", "les cherche, et paie pour les trouver", { mjSeul: true });
+  lien("charbonniere-combe", "bois-vieille-coupe", "voisin", "à la lisière du bois", "une ancienne mine à la lisière");
+
   // --- Cases vides (ce que les règles attendent)
   caseVide("gue-sombre", "pnj", "Un habitant croisé dans la rue", "le groupe est à Gué-Sombre", "habite");
   caseVide("gue-sombre", "lieu", "Une boutique, une auberge, un temple", "le groupe est à Gué-Sombre", "se-trouve-a");
@@ -184,6 +200,10 @@ export function construireExemple(): SauvegardeMonde {
   caseVide("odile-varenne", "pnj", "Son homme de main", "sous-fifre pour une scène de combat", "emploie", { mjSeul: true });
   caseVide("bastien-lorge", "pnj", "Le secret de Bastien", "tout patron louche a quelque chose à cacher", "secret", { mjSeul: true });
   caseVide("charbonniere-combe", "rencontre", "Les occupants de la salle 1", "l'entrée d'une mine est gardée", "occupe", { mjSeul: true });
+
+  // --- Où le groupe est déjà passé, dans l'ordre
+  const page0 = (id: string) => entites.find((e) => e.id === id)!;
+  ["brulis-le-haut", "gue-sombre", "bois-vieille-coupe", "charbonniere-combe"].forEach((id, i) => (page0(id).donnees.visite = i + 1));
 
   const monde: Monde = {
     id: M,
@@ -198,6 +218,15 @@ export function construireExemple(): SauvegardeMonde {
     recents: ["odile-varenne", "gue-sombre", "charbonniere-combe", "compagnie-charbon", "hache-vieille-coupe"],
     prochainFolio: folio,
   };
+  // --- Le plan de la mine : généré comme les autres, sur la page écrite à la main. Le groupe a vu les deux premières salles.
+  const mine = page0("charbonniere-combe");
+  const { donnees } = ecrireDonjon({
+    contenu: { monde, entites, liens, cases }, graine: mine.graine, page: "gue-sombre", contraintes: { type: "mine", taille: "moyenne", peuplement: "kobolds", personnages: 4 }, avant: { nom: mine.nom, donnees: mine.donnees },
+  });
+  const donjon = donnees.donjon!;
+  donjon.explorees = donjon.salles.filter((s) => s.numero <= 3 && !s.secrete).map((s) => s.id);
+  donjon.attaches = { lieu: "gue-sombre" };
+  mine.donnees = donnees;
   return { format: "generateurs-jdr/monde", version: 1, exporteLe: "2026-12-22T00:00:00.000Z", monde, entites, liens, cases };
 }
 

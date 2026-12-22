@@ -2,6 +2,8 @@
 // Une entité est une page du carnet ; un lien est un renvoi entre deux pages ;
 // une case vide est ce qu'une règle attend et qui n'existe pas encore.
 
+import type { Donjon, PlanVu } from "./donjon";
+import type { ChoixLieu, ChoixRencontre, ChoixTresor } from "./genere";
 import type { Apparence, BlocStats, ChoixPnj, Element } from "./pnj";
 
 export const TYPES_ENTITE = [
@@ -50,6 +52,14 @@ export interface DonneesEntite {
   apparence?: Apparence;
   /** Bloc de stats 5e (MJ seul). */
   stats?: BlocStats;
+  /** Donjon complet (MJ seul) ; les joueurs reçoivent `plan`, réduit à ce que le groupe a exploré. */
+  donjon?: Donjon;
+  plan?: PlanVu;
+  rencontre?: ChoixRencontre;
+  tresor?: ChoixTresor;
+  lieu?: ChoixLieu;
+  /** Rang de la visite du groupe dans ce lieu : il trace le trajet sur le relevé d'exploration. */
+  visite?: number;
   [cle: string]: unknown;
 }
 

@@ -1,6 +1,7 @@
 // Ce que chaque version du carnet a le droit de voir.
 // Seul endroit où les secrets sont filtrés : l'interface ne reçoit que le résultat,
 // donc rien de réservé au MJ n'atteint la page en version joueurs.
+import { planVu } from "./donjon";
 import type { Apparence, Detail } from "./pnj";
 import type { CaseVide, DonneesEntite, Entite, Fragment, Lien, Monde, Texte } from "./types";
 
@@ -13,9 +14,17 @@ export interface ContenuMonde {
   cases: CaseVide[];
 }
 
-/** Une page entière est réservée au MJ si elle est marquée, ou si c'est une amélioration (notes de séance). */
-export function pageReservee(e: Entite): boolean {
+/** Réserve durable : une page née d'ici l'est aussi. */
+export function reserveTransmise(e: Entite): boolean {
   return e.mjSeul === true || e.type === "amelioration";
+}
+
+/**
+ * Une page entière est réservée au MJ si elle est marquée, si c'est une amélioration (notes de séance),
+ * ou si c'est un donjon généré où le groupe n'est pas encore entré.
+ */
+export function pageReservee(e: Entite): boolean {
+  return reserveTransmise(e) || (!!e.donnees.donjon && e.donnees.donjon.explorees.length === 0);
 }
 
 export function versFragments(t: Texte): Fragment[] {
@@ -57,6 +66,7 @@ export function filtrerPourVue(c: ContenuMonde, vue: Vue): ContenuMonde {
     }
     if (d.texte) out.texte = d.texte.map(filtrerTexte).filter((p) => p.length > 0);
     if (d.faits) out.faits = d.faits.filter((f) => !f.mjSeul && !citeReservee(f.valeur)).map(({ libelle, valeur }) => ({ libelle, valeur }));
+    if (d.donjon) out.plan = planVu(d.donjon, "joueurs");
     if (d.apparence) out.apparence = apparencePublique(d.apparence);
     return out;
   };

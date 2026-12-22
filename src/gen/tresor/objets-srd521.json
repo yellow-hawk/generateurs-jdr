@@ -1,0 +1,492 @@
+{
+"potions-of-healing": {
+"rarete": "Rarity Varies",
+"seconde": "common",
+"lien": false,
+"ref": [
+"2d4 + 2",
+"4d4 + 4",
+"8d4 + 8"
+]
+},
+"potion-of-climbing": {
+"rarete": "Common",
+"seconde": "common",
+"lien": false,
+"ref": []
+},
+"potion-of-animal-friendship": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"DD 13"
+]
+},
+"potion-of-growth": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"potion-of-resistance": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"1d10"
+]
+},
+"potion-of-water-breathing": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"potion-of-poison": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"4d6",
+"DD 13"
+]
+},
+"oil-of-slipperiness": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"dust-of-disappearance": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"2d4"
+]
+},
+"dust-of-dryness": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"10d6",
+"1d6 + 4",
+"DD 13"
+]
+},
+"bag-of-holding": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"boots-of-elvenkind": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"boots-of-striding-and-springing": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"boots-of-the-winterlands": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"bracers-of-archery": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"brooch-of-shielding": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"cloak-of-elvenkind": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"cloak-of-protection": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"decanter-of-endless-water": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"1d4",
+"DD 13"
+]
+},
+"eversmoking-bottle": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"eyes-of-the-eagle": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"gauntlets-of-ogre-power": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"gloves-of-swimming-and-climbing": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"goggles-of-night": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"hat-of-disguise": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"headband-of-intellect": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"helm-of-comprehending-languages": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"immovable-rod": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"DD 30"
+]
+},
+"javelin-of-lightning": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"4d6",
+"DD 13"
+]
+},
+"lantern-of-revealing": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"necklace-of-adaptation": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"pearl-of-power": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"periapt-of-health": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": [
+"2d4 + 2"
+]
+},
+"periapt-of-wound-closure": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"ring-of-jumping": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"ring-of-swimming": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"ring-of-warmth": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": [
+"2d8"
+]
+},
+"ring-of-water-walking": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"rope-of-climbing": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"shield-1": {
+"rarete": "Uncommon",
+"seconde": null,
+"lien": false,
+"ref": []
+},
+"slippers-of-spider-climbing": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"stone-of-good-luck-(luckstone)": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"wand-of-magic-detection": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"1d3"
+]
+},
+"wand-of-magic-missiles": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"1d20",
+"1d6 + 1"
+]
+},
+"wand-of-secrets": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": [
+"1d3"
+]
+},
+"weapon-1": {
+"rarete": "Uncommon",
+"seconde": null,
+"lien": false,
+"ref": []
+},
+"weapon-of-warning": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": true,
+"ref": []
+},
+"adamantine-armor": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"mithral-armor": {
+"rarete": "Uncommon",
+"seconde": "uncommon",
+"lien": false,
+"ref": []
+},
+"potion-of-invisibility": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": false,
+"ref": []
+},
+"armor-1": {
+"rarete": "Rare",
+"seconde": null,
+"lien": false,
+"ref": []
+},
+"amulet-of-health": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": []
+},
+"belt-of-dwarvenkind": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": []
+},
+"boots-of-speed": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": []
+},
+"bracers-of-defense": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": []
+},
+"cloak-of-the-bat": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": []
+},
+"dagger-of-venom": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": false,
+"ref": [
+"2d10",
+"DD 15"
+]
+},
+"flame-tongue": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": [
+"2d6"
+]
+},
+"mace-of-disruption": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": [
+"2d6",
+"DD 15"
+]
+},
+"ring-of-protection": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": []
+},
+"ring-of-evasion": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": [
+"1d3"
+]
+},
+"ring-of-feather-falling": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": []
+},
+"sun-blade": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": [
+"1d8"
+]
+},
+"sword-of-wounding": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": [
+"2d6",
+"DD 15"
+]
+},
+"wand-of-fear": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": [
+"DD 15"
+]
+},
+"wand-of-fireballs": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": [
+"1d20",
+"1d6 + 1",
+"DD 15"
+]
+},
+"weapon-2": {
+"rarete": "Rare",
+"seconde": null,
+"lien": false,
+"ref": []
+},
+"chime-of-opening": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": false,
+"ref": []
+},
+"gem-of-seeing": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": true,
+"ref": [
+"1d3"
+]
+},
+"handy-haversack": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": false,
+"ref": []
+},
+"necklace-of-fireballs": {
+"rarete": "Rare",
+"seconde": "rare",
+"lien": false,
+"ref": [
+"12d6",
+"1d6",
+"1d6 + 3",
+"DD 15"
+]
+}
+}

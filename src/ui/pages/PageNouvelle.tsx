@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
-import { creerAlea } from "../../core/alea";
 import { ATTITUDES, PEUPLES } from "../../core/pnj";
 import type { Entite, TypeEntite } from "../../core/types";
 import { a } from "../../gen/francais";
-import { genererNomLieu, nomsPris } from "../../gen/noms/noms";
 import type { OptionsPnj } from "../../gen/pnj/actions";
+import { estGenere, type Reglages, type TypeGenere } from "../../gen/actions";
 import type { Alternative, Contraintes } from "../../gen/pnj/erreurs";
 import { LIBELLE_ATTITUDE } from "../../gen/pnj/manieres";
 import { TOUS_METIERS } from "../../gen/pnj/metiers";
@@ -14,6 +13,11 @@ import { Carnet, Fil } from "../composants/Carnet";
 import { LienCarnet, TexteRiche } from "../composants/Liens";
 import { CaseVide } from "../composants/Renvoi";
 import { useCarnet } from "../contexte";
+import { CarteSvg } from "../cartes/CarteSvg";
+import { dessinerPlan } from "../cartes/plan";
+import { planVu } from "../../core/donjon";
+import { occupantsDe } from "../../gen/donjon/rediger";
+import { REGLAGES_VIDES, ReglagesPage } from "./ReglagesPage";
 
 const TYPES: [TypeEntite, string][] = [
   ["pnj", "PNJ"],
@@ -28,7 +32,7 @@ const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /**
  * Nouvelle page. Un PNJ se règle à gauche et se lit tout de suite à droite : ce qui est affiché est
- * exactement ce qui sera écrit. Les autres types restent des pages vides (lot D3).
+ * exactement ce qui sera écrit. Donjon, rencontre, trésor et lieu marchent de la même façon ; une faction s'écrit à la main.
  */
 export function PageNouvelle() {
   const { monde, entites, cases, vue } = useCarnet();
@@ -39,27 +43,32 @@ export function PageNouvelle() {
   const [depuis, setDepuis] = useState<string | undefined>(monde.pageOuverte ?? monde.lieuDuGroupe);
   const [lieu, setLieu] = useState<string>();
   const [variante, setVariante] = useState(0);
+  /** Réglages de chaque type généré : on les retrouve en changeant de type. */
+  const [reglages, setReglages] = useState<Reglages>(REGLAGES_VIDES);
   const [volet, setVolet] = useState<"apercu" | "cases">("apercu");
 
   // Pages d'où créer : la page ouverte, puis le lieu du groupe.
   const departs = [...new Set([monde.pageOuverte, monde.lieuDuGroupe])].map((id) => (id ? entites.get(id) : undefined)).filter((e): e is Entite => !!e);
   const depart = departs.find((e) => e.id === depuis);
   const options: OptionsPnj = useMemo(() => ({ page: depart?.id, lieu, contraintes, variante }), [depart?.id, lieu, contraintes, variante]);
-  const apercu = useMemo(() => (type === "pnj" ? atelier?.apercu(options) : undefined), [atelier, options, type]);
+  const genere: TypeGenere | undefined = estGenere(type) ? type : undefined;
+  const demande = useMemo(() => genere && { page: depart?.id, variante, contraintes: reglages[genere] }, [depart?.id, genere, reglages, variante]);
+  const apercu = useMemo(
+    () => (type === "pnj" ? atelier?.apercu(options) : genere && demande ? atelier?.generes?.apercuPage(genere, demande) : undefined),
+    [atelier, demande, genere, options, type],
+  );
   const possibles = useMemo(() => atelier?.metiersPossibles({ page: depart?.id, lieu }), [atelier, depart?.id, lieu]);
 
   const regler = (c: Partial<Contraintes>) => setContraintes((x) => ({ ...x, ...c }));
-  const corriger = (alt: Alternative) => {
+  const corriger = (alt: Alternative<object>) => {
+    if (genere) return setReglages((r) => ({ ...r, [genere]: alt.contraintes }));
     setContraintes(alt.contraintes);
     if (alt.lieu) setLieu(alt.lieu);
   };
   const ecrirePage = () => {
-    const nomChoisi =
-      nom.trim() ||
-      (type === "lieu"
-        ? genererNomLieu(monde.graine, "marche", creerAlea(`${monde.graine}/nom-lieu/${monde.prochainFolio}`), nomsPris(entites.values()))
-        : `Nouvelle page (${TYPES.find(([t]) => t === type)?.[1]})`);
-    atelier?.creerPage(type, nomChoisi, depart);
+    const nomChoisi = nom.trim() || `Nouvelle page (${TYPES.find(([t]) => t === type)?.[1]})`;
+    if (genere && demande) atelier?.generes?.creerGenere(genere, demande);
+    else atelier?.creerPage(type, nomChoisi, depart);
   };
 
   const groupe = (libelle: string, id: string, contenu: React.ReactNode, large = true) => (
@@ -91,7 +100,7 @@ export function PageNouvelle() {
         {groupe("Type", "etiq-type", TYPES.map(([t, l]) => bouton(t, l, t === type, () => setType(t))))}
         {departs.length > 0 &&
           groupe(
-            type === "pnj" ? "Créé depuis" : "Attachée à",
+            type === "pnj" || genere ? "Créé depuis" : "Attachée à",
             "etiq-depuis",
             <>
               {departs.map((e) => bouton(e.id, e.nom, !lieu && e.id === depart?.id, () => (setDepuis(e.id), setLieu(undefined))))}
@@ -145,6 +154,8 @@ export function PageNouvelle() {
               bouton("m", "Homme", contraintes.genre === "m", () => regler({ genre: "m" })),
             ])}
           </>
+        ) : genere ? (
+          <ReglagesPage type={genere} reglages={reglages} niveau={monde.niveauGroupe} changer={(r) => setReglages((x) => ({ ...x, ...r }))} />
         ) : (
           <>
             <div className="champ plein-l">
@@ -156,18 +167,18 @@ export function PageNouvelle() {
                 className="saisie"
                 value={nom}
                 onChange={(e) => setNom(e.target.value)}
-                placeholder={type === "lieu" ? "Laisser vide : le carnet en trouve un" : "Nom de la page"}
+                placeholder="Nom de la page"
               />
             </div>
-            <p className="discret plein-l">Ce type est encore écrit vide : son générateur arrive au lot D3.</p>
+            <p className="discret plein-l">Une faction s'écrit à la main : la page est créée vide.</p>
           </>
         )}
       </div>
       <div className="actions-gen">
-        <button type="button" className="btn-gen" disabled={type === "pnj" && !apercu?.entite} onClick={() => (type === "pnj" ? atelier?.creerPnj(options) : ecrirePage())}>
-          {type === "pnj" ? "Écrire cette page" : "Écrire la page vide"}
+        <button type="button" className="btn-gen" disabled={(type === "pnj" || !!genere) && (!apercu || !!apercu.refus)} onClick={() => (type === "pnj" ? atelier?.creerPnj(options) : ecrirePage())}>
+          {type === "pnj" || genere ? "Écrire cette page" : "Écrire la page vide"}
         </button>
-        {type === "pnj" && (
+        {(type === "pnj" || genere) && (
           <button type="button" className="trait" onClick={() => setVariante((v) => v + 1)}>
             Nouvelle graine
           </button>
@@ -176,11 +187,11 @@ export function PageNouvelle() {
     </>
   );
 
-  const surCases = type !== "pnj" || volet === "cases" || !apercu;
+  const surCases = volet === "cases" || !apercu;
   const droite = (
     <>
       <div className="volets">
-        {type === "pnj" && apercu ? (
+        {apercu ? (
           <div className="choix" role="group" aria-label="Page de droite">
             {bouton("apercu", "Aperçu", volet === "apercu", () => setVolet("apercu"))}
             {bouton("cases", `Cases vides du carnet (${cases.length})`, volet === "cases", () => setVolet("cases"))}
@@ -209,7 +220,7 @@ export function PageNouvelle() {
 }
 
 /** Ce qui sera écrit : qui, pourquoi, et où il s'attache. */
-function VueApercu({ apercu, corriger }: { apercu: Apercu; corriger: (a: Alternative) => void }) {
+function VueApercu({ apercu, corriger }: { apercu: Apercu; corriger: (a: Alternative<object>) => void }) {
   const { vue } = useCarnet();
   const { entite, refus } = apercu;
   if (refus)
@@ -233,11 +244,13 @@ function VueApercu({ apercu, corriger }: { apercu: Apercu; corriger: (a: Alterna
       </div>
     );
   // La page entière peut être réservée au MJ (créée depuis une page réservée).
-  if (!entite) return <p className="discret">Cette page sera réservée au MJ.</p>;
+  if (!entite) return <p className="discret">Cette page sera réservée au MJ. Passer en version MJ (V) pour la lire et l'écrire.</p>;
+  const { donjon } = entite.donnees;
   return (
     <div className="apercu">
-      <h2 className="lave pnj">{entite.nom}</h2>
+      <h2 className={`lave ${entite.type}`}>{entite.nom}</h2>
       <div className="sous">{entite.donnees.resume && <TexteRiche texte={entite.donnees.resume} />}</div>
+      {donjon && <CarteSvg dessin={dessinerPlan(entite.graine, planVu(donjon, "mj", occupantsDe), true)} titre={`Plan : ${entite.nom}`} boutons={false} cle={entite.graine + donjon.salles.length} />}
       <div className="groupe">Règles appliquées</div>
       <ul className="regles-l">
         {apercu.regles.map((r) => (

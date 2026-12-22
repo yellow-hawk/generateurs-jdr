@@ -23,6 +23,7 @@ export function FicheStats5e({ stats: s }: { stats: BlocStats }) {
           </span>
           <span>
             <b>Vitesse</b> {metres(s.vitesse)} m{s.escalade ? `, escalade ${metres(s.escalade)} m` : ""}
+            {s.vitesses?.map((v) => `, ${v}`)}
           </span>
         </div>
         <table className="caracs">
@@ -62,6 +63,16 @@ export function FicheStats5e({ stats: s }: { stats: BlocStats }) {
         {s.equipement.length > 0 && (
           <p>
             <b>Équipement</b> {s.equipement.join(", ")}
+          </p>
+        )}
+        {s.vulnerabilites && (
+          <p>
+            <b>Vulnérabilités</b> dégâts {s.vulnerabilites.join(", ")}
+          </p>
+        )}
+        {s.resistances && (
+          <p>
+            <b>Résistances</b> dégâts {s.resistances.join(", ")}
           </p>
         )}
         {s.immunites.length > 0 && (

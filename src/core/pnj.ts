@@ -102,6 +102,11 @@ export interface BlocStats {
   /** Vitesse au sol, en mètres. */
   vitesse: number;
   escalade?: number;
+  /** Autres déplacements d'une créature (« vol 18 m »). */
+  vitesses?: string[];
+  /** Types de dégâts réduits, ou doublés. */
+  resistances?: string[];
+  vulnerabilites?: string[];
   caracs: Record<Carac, number>;
   /** Bonus de sauvegarde, maîtrisée ou non. */
   sauvegardes: Record<Carac, number>;
