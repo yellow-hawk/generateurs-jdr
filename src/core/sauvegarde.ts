@@ -1,5 +1,5 @@
 // Lecture d'une sauvegarde : tout le fichier est vérifié avant la moindre écriture.
-import { ATTITUDES, CARACS, ELEMENTS, PEUPLES, RANGS, STATUTS } from "./pnj";
+import { ATTITUDES, CARACS, ELEMENTS, MINES, PEUPLES, RANGS, STATUTS } from "./pnj";
 import { CREATURE } from "../gen/rencontre/bestiaire";
 import { PEUPLEMENT } from "../gen/rencontre/peuplements";
 import { OBJET } from "../gen/tresor/objets";
@@ -104,11 +104,15 @@ function verifierApparence(v: unknown, ou: string): void {
   texte(a.carrure, `${ou}.carrure`);
   textes(objet(a.cheveux, `${ou}.cheveux`), `${ou}.cheveux`, ["couleur", "coupe"]);
   textes(objet(a.tenue, `${ou}.tenue`), `${ou}.tenue`, ["texte", "pigment"]);
+  if (a.mine !== undefined) parmi(a.mine, `${ou}.mine`, MINES);
+  if (a.visage !== undefined) entier(a.visage, `${ou}.visage`);
   for (const c of ["marques", "objets"])
     liste(a[c], `${ou}.${c}`).forEach((d, i) => {
       const o = objet(d, `${ou}.${c}[${i}]`);
-      textes(o, `${ou}.${c}[${i}]`, ["texte", "cause"]);
-      parmi(o.source, `${ou}.${c}[${i}].source`, ["metier", "passe", "secret"]);
+      texte(o.texte, `${ou}.${c}[${i}].texte`);
+      // Un détail lu dans une page écrite à la main n'a ni cause ni source.
+      facultatifs(o, `${ou}.${c}[${i}]`, "string", ["cause"]);
+      if (o.source !== undefined) parmi(o.source, `${ou}.${c}[${i}].source`, ["metier", "passe", "secret"]);
       parmi(o.visible, `${ou}.${c}[${i}].visible`, ["joueurs", "mj"]);
     });
 }

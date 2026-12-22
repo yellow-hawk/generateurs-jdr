@@ -11,7 +11,7 @@ export const PEUPLES = ["humain", "nain", "elfe", "halfelin", "gnome", "orc"] as
 export type IdPeuple = (typeof PEUPLES)[number];
 
 /** Éléments qu'on peut tirer à nouveau sans toucher aux autres. */
-export const ELEMENTS = ["nom", "passe", "motivation", "secret", "maniere"] as const;
+export const ELEMENTS = ["nom", "passe", "motivation", "secret", "maniere", "visage"] as const;
 export type Element = (typeof ELEMENTS)[number];
 
 /** Un choix qui peut viser une page du carnet. */
@@ -71,6 +71,10 @@ export interface Detail {
   visible: "joueurs" | "mj";
 }
 
+/** L'air qu'il a : ce que n'importe qui voit en l'abordant (portraits, lot D5). */
+export const MINES = ["ouverte", "rieuse", "calme", "douce", "songeuse", "fermee", "dure", "narquoise", "inquiete", "lasse"] as const;
+export type Mine = (typeof MINES)[number];
+
 /** Ce qu'il faut pour le dessiner (portraits, lot D5). */
 export interface Apparence {
   peuple: IdPeuple;
@@ -83,6 +87,10 @@ export interface Apparence {
   tenue: { texte: string; pigment: string };
   marques: Detail[];
   objets: Detail[];
+  /** Absente des carnets d'avant le lot D5 : mine calme. */
+  mine?: Mine;
+  /** Nombre de tirages du visage déjà faits (bouton « Autre visage »). */
+  visage?: number;
 }
 
 export const CARACS = ["for", "dex", "con", "int", "sag", "cha"] as const;

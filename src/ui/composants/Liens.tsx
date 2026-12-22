@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { Entite, Texte } from "../../core/types";
 import { fragmentReserve, texteFragment, versFragments } from "../../core/vue";
 import { routeVersHash, useCarnet } from "../contexte";
@@ -61,17 +61,4 @@ function AvecRenvois({ texte }: { texte: string }) {
   return <>{morceaux}</>;
 }
 
-/** Emplacement du portrait (lot D5) : un rond de papier lavé du pigment, avec les initiales. */
-export function Vignette({ entite, taille = 46 }: { entite: Entite; taille?: number }) {
-  const initiales = entite.nom
-    .split(/[\s-]+/)
-    .filter((m) => /^[A-ZÀ-Ý]/.test(m))
-    .slice(0, 2)
-    .map((m) => m[0])
-    .join("");
-  return (
-    <span className={`vign ${entite.type}`} style={{ "--taille": `${taille}px` } as CSSProperties} aria-hidden="true">
-      {initiales}
-    </span>
-  );
-}
+export { Vignette } from "../portraits/Vignette";

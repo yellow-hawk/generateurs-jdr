@@ -1,6 +1,6 @@
 import { renvoisDe, type RenvoiLu } from "../../core/monde";
 import type { Entite, TypeEntite } from "../../core/types";
-import { pageReservee } from "../../core/vue";
+import { pageReservee, versFragments } from "../../core/vue";
 import type { Element } from "../../core/pnj";
 import { de } from "../../gen/francais";
 import { useAtelier, type AtelierGeneres } from "../atelier";
@@ -11,6 +11,7 @@ import { Creatures } from "../composants/FicheCreature";
 import { CaseVide, Renvoi } from "../composants/Renvoi";
 import { ecrireObjet, OBJET } from "../../gen/tresor/objets";
 import { PageDonjon } from "./PageDonjon";
+import { PortraitFiche } from "../portraits/Portrait";
 import { routeVersHash, useCarnet } from "../contexte";
 
 /** Titre des groupes de renvois, par type de la page visée. */
@@ -33,6 +34,7 @@ const AUTRE: Record<Element, string> = {
   motivation: "une autre motivation",
   secret: "un autre secret né du même passé",
   maniere: "une autre façon de parler",
+  visage: "un autre visage",
 };
 
 /** Page d'une entité : texte à gauche, renvois et cases vides à droite. */
@@ -51,7 +53,8 @@ export function PageEntite({ entite }: { entite: Entite }) {
 
   // Pour un PNJ, le texte tient à côté du portrait.
   const paragraphes = d.texte?.map((t, i) => (
-    <p key={i}>
+    // « On remarque… » : sur un écran bas, les notes du portrait le disent déjà.
+    <p key={i} className={d.apparence && versFragments(t)[0] === "On remarque " ? "signes" : undefined}>
       <TexteRiche texte={t} />
     </p>
   ));
@@ -75,7 +78,8 @@ export function PageEntite({ entite }: { entite: Entite }) {
   const gauche = (
     <>
       {fil}
-      <div className="entete-page">
+      <div className={entite.type === "pnj" ? "entete-page avec-portrait" : "entete-page"}>
+        {entite.type === "pnj" && <PortraitFiche entite={entite} autre={vue === "mj" && atelier ? () => atelier.regenerer(entite.id, "visage") : undefined} />}
         <div className="entete-txt">
           <h1 className={`lave ${entite.type}`}>{entite.nom}</h1>
           {d.resume && (
@@ -85,12 +89,6 @@ export function PageEntite({ entite }: { entite: Entite }) {
           )}
           {entite.type === "pnj" && paragraphes}
         </div>
-        {entite.type === "pnj" && (
-          // Emplacement du portrait plume et lavis (lot D5).
-          <figure className="portrait-attente" aria-label="Portrait à venir">
-            <span>Portrait au lot D5</span>
-          </figure>
-        )}
       </div>
       {d.vide && (
         <div className="page-vide">

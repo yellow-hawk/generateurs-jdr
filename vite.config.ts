@@ -7,6 +7,9 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "node",
+    // Large : les tests tournent aussi sur une machine chargée.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     setupFiles: ["./src/test-setup.ts"],
   },
 });

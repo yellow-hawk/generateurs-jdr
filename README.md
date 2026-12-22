@@ -36,7 +36,8 @@ npm run preview    # sert dist/ sur http://localhost:4173
 - `src/gen/carte` : la géographie, calculée depuis la graine du monde et les pages du carnet, et ce que la guilde imprime de faux.
 - `src/gen/actions.ts` : seul endroit où ces générateurs touchent la base (créer, « Autre », explorer, visiter).
 - `src/ui/cartes` : dessin des trois cartes. Des fonctions pures rendent une liste de traits et la place de chaque étiquette ; `toile.ts` place les étiquettes sans chevauchement, `CarteSvg.tsx` affiche.
-- À venir : `src/phrase` (D4), portraits à partir de `donnees.apparence` (D5).
+- `src/gen/portraits` : portraits SVG tirés de `donnees.apparence`. `details.ts` relie chaque marque et chaque objet des tables à son dessin (`corps.ts` sur le buste, `croquis.ts` dans la marge) : une ligne ajoutée aux tables de `src/gen/pnj` demande une ligne ici, un test le vérifie. `src/ui/portraits` : affichage, filtres communs, vignettes mises en cache.
+- À venir : `src/phrase` (D4).
 
 Sauvegarde : boutons « Sauvegarder le carnet » et « Ouvrir une sauvegarde » sur le sommaire (fichier JSON).
 

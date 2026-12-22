@@ -18,6 +18,7 @@ import { dessinerPlan } from "../cartes/plan";
 import { planVu } from "../../core/donjon";
 import { occupantsDe } from "../../gen/donjon/rediger";
 import { REGLAGES_VIDES, ReglagesPage } from "./ReglagesPage";
+import { Vignette } from "../portraits/Vignette";
 
 const TYPES: [TypeEntite, string][] = [
   ["pnj", "PNJ"],
@@ -248,6 +249,11 @@ function VueApercu({ apercu, corriger }: { apercu: Apercu; corriger: (a: Alterna
   const { donjon } = entite.donnees;
   return (
     <div className="apercu">
+      {entite.type === "pnj" && (
+        <span className="apercu-tete">
+          <Vignette entite={entite} taille={96} />
+        </span>
+      )}
       <h2 className={`lave ${entite.type}`}>{entite.nom}</h2>
       <div className="sous">{entite.donnees.resume && <TexteRiche texte={entite.donnees.resume} />}</div>
       {donjon && <CarteSvg dessin={dessinerPlan(entite.graine, planVu(donjon, "mj", occupantsDe), true)} titre={`Plan : ${entite.nom}`} boutons={false} cle={entite.graine + donjon.salles.length} />}

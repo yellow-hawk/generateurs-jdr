@@ -1,9 +1,10 @@
 // Écriture des PNJ dans le carnet : les générateurs restent purs, la base est touchée ici.
 import type { Element } from "../../core/pnj";
-import { creerPageVide, reecrirePage, remplirCase } from "../../core/monde";
+import { creerPageVide, reecrirePage, remplirCase, type Redaction } from "../../core/monde";
 import type { BaseCarnet } from "../../core/stockage";
 import type { Entite } from "../../core/types";
 import type { ContenuMonde } from "../../core/vue";
+import { deduireApparence } from "../portraits/deduire";
 import { ContrainteImpossible, type Contraintes } from "./erreurs";
 import { genererPnj, regenererPnj } from "./rediger";
 
@@ -29,15 +30,28 @@ export const creerPnj = (db: BaseCarnet, mondeId: string, o: OptionsPnj = {}): P
   });
 
 /** Liens et cases que chaque élément a posés. */
-const SOURCES: Record<Element, string[]> = { nom: [], maniere: [], motivation: ["motivation"], secret: ["secret"], passe: ["secret"] };
+const SOURCES: Record<Element, string[]> = { nom: [], visage: [], maniere: [], motivation: ["motivation"], secret: ["secret"], passe: ["secret"] };
 
 /** Page déjà née de la case ouverte par le secret : changer le secret la rendrait incohérente. */
 export function pageDuSecret(contenu: Pick<ContenuMonde, "entites">, e: Entite): Entite | undefined {
   return contenu.entites.find((x) => x.graine.startsWith(`${e.graine}/`) && /^[a-z]+\/case-c-[a-z0-9]+-secret-[a-z-]+$/.test(x.graine.slice(e.graine.length + 1)));
 }
 
-/** Tire à nouveau un seul élément d'un PNJ généré. */
+/**
+ * Autre visage : seuls les traits libres changent (nez, yeux, teinte, barbe…). La page n'est pas réécrite,
+ * donc cela marche aussi pour un PNJ écrit à la main.
+ */
+function autreVisage(e: Entite): Redaction {
+  const a = e.donnees.apparence ?? deduireApparence(e);
+  if (!a) throw new ContrainteImpossible("element-epuise", "element", "Cette page ne décrit personne : pas de visage à tirer.");
+  const n = (a.visage ?? 0) + 1;
+  const { pnj } = e.donnees;
+  return { nom: e.nom, donnees: { ...e.donnees, apparence: { ...a, visage: n }, ...(pnj ? { pnj: { ...pnj, tirages: { ...pnj.tirages, visage: n } } } : {}) }, liens: [], cases: [] };
+}
+
+/** Tire à nouveau un seul élément d'un PNJ généré, ou le visage de n'importe quel PNJ. */
 export async function regenererElement(db: BaseCarnet, entiteId: string, element: Element): Promise<Entite> {
+  if (element === "visage") return reecrirePage(db, entiteId, [], (_, e) => autreVisage(e));
   return reecrirePage(db, entiteId, SOURCES[element], (contenu, e) => {
     if (element === "secret" || element === "passe") {
       const suite = pageDuSecret(contenu, e);
